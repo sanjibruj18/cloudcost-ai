@@ -91,7 +91,7 @@ def test_each_service_has_its_own_pattern(billing):
     first, last = pivot.iloc[:60].mean(), pivot.iloc[-60:].mean()
     assert last["Storage"] / first["Storage"] > last["Compute"] / first["Compute"]
     # Compute has a weekday/weekend pattern.
-    dow = pd.to_datetime(pivot.index).dayofweek
+    dow = pd.to_datetime(pivot.index).day_of_week
     assert pivot["Compute"][dow < 5].mean() > pivot["Compute"][dow >= 5].mean()
 
 

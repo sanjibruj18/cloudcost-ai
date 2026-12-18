@@ -97,8 +97,8 @@ def generate_billing(seed: int = SEED) -> pd.DataFrame:
     dates = pd.date_range(START_DATE, END_DATE, freq="D")
     n = len(dates)
     day_index = np.arange(n)
-    weekday = dates.dayofweek.to_numpy()
-    day_of_year = dates.dayofyear.to_numpy()
+    weekday = dates.day_of_week.to_numpy()
+    day_of_year = dates.day_of_year.to_numpy()
     date_strings = dates.strftime("%Y-%m-%d")
 
     spikes = _plan_spikes(rng, n)
