@@ -4,8 +4,8 @@
 **Group:** CSE/26/GROUP/02, Asansol Engineering College (Project No. CSE/26/PROJECT/31)
 **Team:** Shankadeep Dey (Leader, 108001241023), Sanjib Ruj (108001241021), Isha Dutta (108001241010), Shivani Kumari Shaw (108001241025)
 **Guide:** Pranabes Gangopadhyay
-**Handover version:** 2 (after Step 2: data generator)
-**Last updated:** 17 December 2026
+**Handover version:** 3 (after Step 3A: preprocessing library; Step 3B built, awaiting user verification)
+**Last updated:** 18 December 2026
 
 > This document is the primary source of continuity. A new Claude conversation has NO access to earlier chats. Read all of it before doing anything. See also TASK_TRACKER.md.
 
@@ -79,14 +79,37 @@ Implementation decisions (important):
 - Resource profiles: healthy 38 (Compute 16, Database 6, Storage 11, Networking 5), idle 5 (Compute 4, Database 1), oversized 8 (Compute 5, Database 3), spiky_load 3, offhours 2, unattached_storage 4. CPU columns are empty (NaN) for Storage and Networking. Non-production Compute/Database resources are scheduled 40-60 h/week except the planted `offhours` ones (168 h). `planted_issue` is ground truth for testing; the recommendation engine must never read it.
 - Rule separation guaranteed by construction and by tests: idle peak < 5; oversized p95 < 30 and peak >= 5; spiky gap (peak - avg) >= 55 and p95 >= 30; normal resources p95 >= 30, peak >= 5, gap < 50.
 
+### Step 3A: Preprocessing library. DONE (verified by the user)
+Created:
+- `ml/preprocessing/validation.py`: `validate_billing(df) -> ValidationReport` (errors, warnings, stats; `.is_valid`, `.to_dict()`), `clean_billing(df)`, `load_billing(source) -> (clean_df, report)` (raises `BillingValidationError` carrying `.report`; accepts a path or a file-like object, so the upload endpoint can reuse it).
+- `ml/preprocessing/aggregation.py`: `daily_total(billing)` -> [date, cost_usd]; `daily_by_service(billing, value="cost_usd")` -> wide table (index date, one column per service); `daily_anomaly_flags(billing)` (evaluation only; needs `is_injected_anomaly`).
+- `ml/preprocessing/features.py`: `make_features(daily)` and `FEATURE_COLUMNS = [day_index, day_of_week, month, lag_1, lag_7, rolling_7]`.
+- `ml/preprocessing/split.py`: `chronological_split(features, test_fraction=0.2, validation_fraction=0.15) -> SplitResult(train, fit, validation, test)`.
+- `ml/tests/test_preprocessing.py` (41 tests), `scripts/preview_preprocessing.py`.
+Modified: `data_generator/generate_billing.py` and `data_generator/tests/test_generator.py` (pandas `dayofweek`/`dayofyear` replaced by `day_of_week`/`day_of_year`; the warnings are gone; generated data unchanged).
+
+Validation rules (the upload contract):
+- Required columns: date, service, usage_units, cost_usd, region, environment. Optional: dataset_type, is_injected_anomaly (extra columns are dropped by `clean_billing`).
+- ERRORS (file rejected): no rows; missing required column; invalid/missing date (ISO YYYY-MM-DD); missing, non-numeric, infinite or negative cost_usd/usage_units; blank service/region/environment; non-boolean `is_injected_anomaly`; duplicate (date, service) rows; any missing calendar day between min and max date; fewer than 30 days (`MIN_DAYS`).
+- WARNINGS (file accepted): zero-cost rows (MAPE unreliable, use WAPE); a service present on fewer days than the others.
+- Error messages list spreadsheet-style row numbers (header = row 1) and up to 5 examples.
+
+Design decisions:
+- Missing days are an ERROR, not auto-filled: forecasting needs a continuous daily series; interpolation would alter the data silently. (Documented limitation for real data with gaps.)
+- `day_index` counts from the first day of the input series (0-based) and is kept after dropping the first 7 rows, so the first usable row (2024-01-08) has `day_index = 7`.
+- `rolling_7` = mean of the previous 7 days (`shift(1).rolling(7)`); the current day is never included. A leakage test proves features of day t never change when the cost of a later day changes.
+- Split sizes use rounding: n=723 -> test = round(723x0.2) = 145, train = 578; validation = round(578x0.15) = 87 taken from the END of train, so fit = 491. Workflow: tune on fit -> validation; refit the chosen model on train; score on test once.
+
 ## B. Current project status
 
 | Item | State |
 |---|---|
 | Environment, repo, skeleton | Working |
 | Data generator | Working; verified by user |
-| Generator tests | 18 passed on the user's machine (about 1.2 s) |
-| Preprocessing, EDA, models, anomaly, recommendations | Not started |
+| Tests | 59 passed on the user's machine (18 generator + 41 preprocessing), no warnings, about 1.2 s |
+| Preprocessing library (Step 3A) | Working; verified by user |
+| Exploratory analysis (Step 3B) | Code written and tested by the assistant only; NOT yet run by the user |
+| Models, anomaly detection, recommendations | Not started |
 | Backend (FastAPI), MongoDB, frontend | Not started |
 | Docker, CI, deployment | Not started |
 
@@ -98,8 +121,12 @@ Implementation decisions (important):
 - Determinism: two runs gave identical SHA-256 (Windows, pandas 3.x; line endings are CRLF so hashes differ from Linux): billing `D517B23C3E1F1D38DEC2BEB03D216B5056D995AD2AC728472820BA4B73153A27`, resources `A5B769F34EE75818ECE8770F7A68F6B210B1F64DCD045DF5E617CD6EF5BCDCDE`.
 - The same values were also seen in an assistant sandbox with two different library sets, so the generator output is stable across numpy/pandas versions (the tests check structure, not exact values).
 
+
+**Verified in Step 3A (user's machine):** `pytest -v` 59 passed; `python scripts/preview_preprocessing.py` printed: valid file, 2920 rows, 730 days, services Compute/Database/Networking/Storage, 730 daily totals, by-service table (730, 4), 10 days with an injected spike, 723 usable days (2024-01-08 to 2025-12-30), split train 578 (2024-01-08 to 2025-08-07), fit 491 (to 2025-05-12), validation 87 (2025-05-13 to 2025-08-07), test 145 (2025-08-08 to 2025-12-30). First feature row: cost 111.12, lag_1 96.12, lag_7 119.17, rolling_7 112.115714.
+**Git:** commit `ddd9014` (Step 2) and `d679c42` (pandas warning fix) are pushed to `origin/main` (GitHub user sanjibruj18, repo `cloudcost-ai`). The Step 3A source files were committed in an earlier commit (`35a3bb2` is the previous remote head); its exact contents were not shown to the assistant, so confirm with `git ls-files ml scripts *.md`.
+
 **Known issues / limitations**
-- 13 `Pandas4Warning` messages (harmless): `dayofweek` and `dayofyear` are deprecated. Fix at the start of Step 3: in `data_generator/generate_billing.py` (about lines 100-101) use `dates.day_of_week` and `dates.day_of_year`; in `data_generator/tests/test_generator.py` (about line 94) use `.day_of_week`; then re-run pytest.
+- Pandas deprecation warnings: FIXED in Step 3A (user confirmed `59 passed`, no warnings).
 - Stray leftover files exist in the parent folder `E:\cloudcost-ai\` (an old `data_generator\` folder with `__init__.py` and `tests\`, plus `docs\` and a `pytest.ini`). They are outside the Git repository. Do not commit them; clean up later after checking.
 - The `.venv` is at `E:\cloudcost-ai\.venv` (one level above the repo), which is fine because it is outside the repo.
 - Synthetic data only; the daily totals follow a known formula, so results will not carry over to real bills (the report must say this).
@@ -117,13 +144,17 @@ cloudcost-ai/
 ├── .gitignore, .env.example, pytest.ini
 ├── requirements.txt, requirements-dev.txt, requirements.lock.txt
 ├── backend/{app/{api,core,db,schemas,services},tests}   (empty packages so far)
-├── ml/{preprocessing,forecasting,anomaly,recommendations,tests}   (empty packages so far)
+├── ml/
+│   ├── preprocessing/{validation,aggregation,features,split}.py   (Step 3A, done)
+│   ├── analysis/{stats,plots,eda}.py            (Step 3B, awaiting user verification)
+│   ├── forecasting/, anomaly/, recommendations/   (empty packages so far)
+│   └── tests/{test_preprocessing.py, test_analysis.py (3B)}
 ├── data_generator/{__init__,config,generate_billing,generate_resources,generate_all}.py
 │   └── tests/{__init__,test_generator}.py
 ├── data/{raw,processed,sample}   (raw/processed contents gitignored; sample committed)
 ├── models/                  (gitignored contents)
-├── scripts/{init_structure.py, check_env.py}
-├── docs/data_schema.md
+├── scripts/{init_structure.py, check_env.py, preview_preprocessing.py, run_eda.py (3B)}
+├── docs/data_schema.md, docs/figures/ (3B output: 6 PNGs + eda_summary.md)
 ├── frontend/                (NOT created yet)
 └── .github/workflows/       (NOT created yet)
 ```
@@ -141,7 +172,9 @@ cloudcost-ai/
 ```
 python scripts/check_env.py
 python -m data_generator.generate_all     # regenerates all CSVs
-pytest -v                                 # 18 tests currently
+pytest -v                                 # 59 tests verified (66 once 3B is verified)
+python scripts/preview_preprocessing.py   # runs load -> aggregate -> features -> split
+python scripts/run_eda.py                 # Step 3B: figures + docs/figures/eda_summary.md
 ```
 
 **Planned (NOT implemented):** endpoints POST /datasets/upload, GET /cost/summary, GET /forecast, GET /anomalies, GET /recommendations, POST /recommendations/{id}/review; MongoDB collections datasets, billing_records, resources, forecast_runs, anomaly_events, recommendations, reviews; each forecast run stores training/test periods, settings, feature version and metrics. Models are trained offline and results saved; the dashboard reads saved results.
@@ -160,7 +193,8 @@ React (localhost:5173) <-- JSON/HTTP --> FastAPI (localhost:8000) <--> MongoDB A
 
 1. Environment setup: **DONE**
 2. Data generator: **DONE**
-3. Preprocessing and exploratory analysis: **NEXT**
+3A. Preprocessing library: **DONE**
+3B. Exploratory analysis (figures, ADF stationarity test, ACF/PACF): **BUILT, AWAITING USER VERIFICATION**
 4. FastAPI skeleton, health check, API contract in `docs/`
 5. MongoDB Atlas connection, upload and validation endpoint
 6. Seasonal-naive and Linear Regression with fair evaluation
@@ -176,10 +210,11 @@ Dependencies/risks: schema drift (guard with `docs/data_schema.md` and tests); l
 
 ## E. Exact next step
 
-**Step 3: Preprocessing and exploratory analysis.**
-First (small clean-up): fix the pandas warnings listed in section B and re-run `pytest -v` (still 18 passed).
-Then build, in `ml/preprocessing/`: a loader/validator (required columns, numeric types, ISO date parsing, sort, duplicate and missing-day detection), aggregation by date and by date+service, and feature creation (day_index, day_of_week, month, lag_1, lag_7, rolling_7 from prior values only), plus the chronological split helper (723 usable days; 578 train, 145 test; validation slice from the end of training). Add unit tests in `ml/tests/` including a leakage test. Then an EDA script producing: daily cost trend, cost by service, weekday and monthly patterns, and an ADF stationarity test (statsmodels), saving figures to `data/processed/` or `docs/`.
-Prerequisites: Step 2 complete (it is). Remind the user to work in `E:\cloudcost-ai\cloudcost-ai`.
+**Step 3B: Exploratory analysis. The assistant has written and tested the code (66 tests passing in its own sandbox on two library combinations); the user has NOT yet run it.** Files to create: `ml/analysis/__init__.py` (empty), `ml/analysis/stats.py`, `ml/analysis/plots.py`, `ml/analysis/eda.py`, `scripts/run_eda.py`, `ml/tests/test_analysis.py`. The user creates the folder `ml/analysis` first.
+Expected after running (reference values from the assistant's sandbox; compare with the user's output): `pytest` -> 66 passed; `python scripts/run_eda.py` writes 6 PNGs and `eda_summary.md` into `docs/figures/`. Reference numbers: service shares Compute 49.12%, Storage 23.20%, Database 19.35%, Networking 8.33%; weekday ratio Sat 0.883 and Sun 0.866 vs weekdays about 1.03 to 1.06; ADF on the training period: level p = 0.7769 (not stationary), first difference p < 0.0001 (stationary), so ARIMA d = 1 is justified; seasonal (lag 7) difference also stationary, supporting a 7-day season for SARIMA. Use the user's own output as the verified values.
+Then update this handover and TASK_TRACKER.md with the user's real results.
+
+**After 3B: Step 4: FastAPI skeleton.** Backend app with a health-check endpoint, config via environment variables, and the written API contract in `docs/api_contract.md` (endpoints listed in section C), so the frontend (Isha) can start on mock JSON. The upload endpoint will reuse `ml.preprocessing.validation.load_billing`. Prerequisite: 3B confirmed.
 
 ---
 

@@ -1,7 +1,7 @@
 # TASK_TRACKER.md
 
 Project: AI-Powered Cloud Cost Optimization & Forecasting Platform (CSE/26/GROUP/02)
-Last updated: 17 December 2026 (after Step 2)
+Last updated: 18 December 2026 (after Step 3A)
 
 Status legend: DONE = built and verified by the user on their machine | IN PROGRESS | NOT STARTED.
 Only mark DONE when the user has run it and shown the output.
@@ -12,7 +12,8 @@ Only mark DONE when the user has run it and shown the output.
 |---|------|-----------|--------|-----------------------|
 | 1 | Environment setup, repo, folder skeleton | W1 | DONE | User confirmed all commands ran; raw `check_env.py` output not shared |
 | 2 | Data generator (billing + resources) | W1 | DONE | `generate_all` output matched reference; `pytest`: 18 passed; line counts 2921 and 61; identical SHA-256 on two runs |
-| 3 | Preprocessing and exploratory analysis | W1-2 | NOT STARTED (next) | |
+| 3A | Preprocessing library (validation, aggregation, features, split) | W1-2 | DONE | `pytest`: 59 passed, no warnings; `preview_preprocessing.py` output matched reference (723 usable days; train 578, test 145); pushed to GitHub |
+| 3B | Exploratory analysis (figures, ADF test, ACF/PACF) | W1-2 | IN PROGRESS (code delivered, awaiting user run) | Assistant sandbox only: 66 tests passed; not yet verified by the user |
 | 4 | FastAPI skeleton, health check, API contract in `docs/` | W1-2 | NOT STARTED | |
 | 5 | MongoDB Atlas connection, upload and validation endpoint | W2 | NOT STARTED | |
 | 6 | Seasonal-naive and Linear Regression, fair evaluation | W2 | NOT STARTED | |
@@ -22,6 +23,12 @@ Only mark DONE when the user has run it and shown the output.
 | 10 | React frontend (6 screens, review workflow) | W2-4 | NOT STARTED | |
 | 11 | Testing, Docker, GitHub Actions, deployment | W5 | NOT STARTED | |
 | 12 | Report updates, slides, viva rehearsal | W6 | NOT STARTED | |
+
+## Step 3A detail
+
+Delivered files: `ml/preprocessing/validation.py`, `aggregation.py`, `features.py`, `split.py`; `ml/tests/test_preprocessing.py` (41 tests); `scripts/preview_preprocessing.py`. Also fixed pandas `dayofweek`/`dayofyear` deprecation warnings in the generator and its test.
+
+Verified results (user's machine): 59 tests passed with no warnings; 2920 rows / 730 days validated with 0 errors and 0 warnings; 730 daily totals; 723 usable feature days (2024-01-08 to 2025-12-30); split train 578 / fit 491 / validation 87 / test 145 with test starting 2025-08-08.
 
 ## Step 2 detail
 
@@ -42,7 +49,7 @@ Verified results (user's machine, Windows, Python 3.12.0):
 
 | Item | Severity | Plan |
 |------|----------|------|
-| 13 `Pandas4Warning` messages: `dayofweek` and `dayofyear` are deprecated | Low (tests pass) | Replace with `day_of_week` / `day_of_year` in `generate_billing.py` (lines ~100-101) and `tests/test_generator.py` (line ~94) at the start of Step 3, then re-run pytest |
+| Confirm which commit contains the Step 3A source files (`35a3bb2` is the previous remote head) | Low | User to run `git ls-files ml scripts *.md` |
 | Stray files in `E:\cloudcost-ai\` (parent of the repo): leftover `data_generator\` folder, `docs\`, `pytest.ini` | Low | Not part of the repo. Clean up after confirming nothing needed is in them; never commit them |
 | Course code mismatch CS793 (top sheet) vs PROJ-CS781 (report) | Medium (submission) | User to confirm with guide |
 | Report figures (MAE 6.107 etc., 7 flagged days) unverified and will change | Medium | Re-measure in Steps 6-8; do not quote old numbers |
@@ -61,6 +68,9 @@ Verified results (user's machine, Windows, Python 3.12.0):
 | Resource `planted_issue` is ground truth for tests only | The recommendation engine must never read it |
 | Off-hours rule applies to Compute and Database only | Storage and Networking have no scheduling |
 | Generator tests check structure, not exact random values | Stay valid across numpy/pandas versions |
+| Missing days in uploaded billing data are a validation ERROR (no auto-fill) | Forecasting needs a continuous daily series; silent interpolation would alter data |
+| Validation slice = last 15% of the training part; tune on fit/validation, refit on train, test once | Keeps the test set untouched (plan section 6.2) |
+| Stationarity tests and ACF/PACF use the training period only | No peeking at the test period when choosing ARIMA settings |
 
 ## Team ownership (suggested in plan)
 
