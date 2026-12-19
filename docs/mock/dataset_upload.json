@@ -1,0 +1,17 @@
+{
+  "dataset_id": "ds_0001",
+  "filename": "synthetic_cloud_billing_dataset.csv",
+  "row_count": 2920,
+  "n_days": 730,
+  "date_min": "2024-01-01",
+  "date_max": "2025-12-30",
+  "services": [
+    "Compute",
+    "Database",
+    "Networking",
+    "Storage"
+  ],
+  "dataset_type": "synthetic_simulation",
+  "warnings": [],
+  "validation_status": "valid"
+}

@@ -1,0 +1,32 @@
+{
+  "dataset_id": "ds_0001",
+  "dataset_type": "synthetic_simulation",
+  "currency": "USD",
+  "start_date": "2024-01-01",
+  "end_date": "2025-12-30",
+  "n_days": 730,
+  "total_cost_usd": 92064.02,
+  "daily_average_usd": 126.12,
+  "service_breakdown": [
+    {
+      "service": "Compute",
+      "total_cost_usd": 45218.77,
+      "share_pct": 49.12
+    },
+    {
+      "service": "Storage",
+      "total_cost_usd": 21359.84,
+      "share_pct": 23.2
+    }
+  ],
+  "daily_costs": [
+    {
+      "date": "2024-01-01",
+      "cost_usd": 119.45
+    },
+    {
+      "date": "2024-01-02",
+      "cost_usd": 112.3
+    }
+  ]
+}

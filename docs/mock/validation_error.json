@@ -1,0 +1,7 @@
+{
+  "detail": "The file failed validation.",
+  "errors": [
+    "Missing required column(s): cost_usd."
+  ],
+  "warnings": []
+}

@@ -1,7 +1,7 @@
 # TASK_TRACKER.md
 
 Project: AI-Powered Cloud Cost Optimization & Forecasting Platform (CSE/26/GROUP/02)
-Last updated: 18 December 2026 (after Step 3A)
+Last updated: 18 December 2026 (after Step 3B)
 
 Status legend: DONE = built and verified by the user on their machine | IN PROGRESS | NOT STARTED.
 Only mark DONE when the user has run it and shown the output.
@@ -13,8 +13,8 @@ Only mark DONE when the user has run it and shown the output.
 | 1 | Environment setup, repo, folder skeleton | W1 | DONE | User confirmed all commands ran; raw `check_env.py` output not shared |
 | 2 | Data generator (billing + resources) | W1 | DONE | `generate_all` output matched reference; `pytest`: 18 passed; line counts 2921 and 61; identical SHA-256 on two runs |
 | 3A | Preprocessing library (validation, aggregation, features, split) | W1-2 | DONE | `pytest`: 59 passed, no warnings; `preview_preprocessing.py` output matched reference (723 usable days; train 578, test 145); pushed to GitHub |
-| 3B | Exploratory analysis (figures, ADF test, ACF/PACF) | W1-2 | IN PROGRESS (code delivered, awaiting user run) | Assistant sandbox only: 66 tests passed; not yet verified by the user |
-| 4 | FastAPI skeleton, health check, API contract in `docs/` | W1-2 | NOT STARTED | |
+| 3B | Exploratory analysis (figures, ADF test, ACF/PACF) | W1-2 | DONE | `pytest -q`: 66 passed; `run_eda.py` output matched reference (ADF level p=0.7769, first difference stationary); 6 figures + summary written |
+| 4 | FastAPI skeleton, health check, API contract in `docs/` | W1-2 | IN PROGRESS (code delivered, awaiting user run) | Assistant sandbox only; not yet verified by the user |
 | 5 | MongoDB Atlas connection, upload and validation endpoint | W2 | NOT STARTED | |
 | 6 | Seasonal-naive and Linear Regression, fair evaluation | W2 | NOT STARTED | |
 | 7 | ARIMA/SARIMA and LSTM (add TensorFlow), same test set, 7/30-day horizons | W3 | NOT STARTED | |
@@ -23,6 +23,11 @@ Only mark DONE when the user has run it and shown the output.
 | 10 | React frontend (6 screens, review workflow) | W2-4 | NOT STARTED | |
 | 11 | Testing, Docker, GitHub Actions, deployment | W5 | NOT STARTED | |
 | 12 | Report updates, slides, viva rehearsal | W6 | NOT STARTED | |
+
+## Step 3B detail
+
+Delivered: `ml/analysis/{stats,plots,eda}.py`, `scripts/run_eda.py`, `ml/tests/test_analysis.py` (7 tests); output in `docs/figures/` (6 PNGs + `eda_summary.md`).
+Verified (user's machine): 66 tests passed. Key results: weekend cost about 12-13% below average; level series non-stationary (ADF p=0.7769), first difference stationary (d=1 justified), lag-7 seasonal difference also stationary; Storage grows fastest (+57.65%) and Compute slowest among the large services.
 
 ## Step 3A detail
 
@@ -49,7 +54,7 @@ Verified results (user's machine, Windows, Python 3.12.0):
 
 | Item | Severity | Plan |
 |------|----------|------|
-| Confirm which commit contains the Step 3A source files (`35a3bb2` is the previous remote head) | Low | User to run `git ls-files ml scripts *.md` |
+| Confirm Step 3A/3B files are tracked in Git (`git log --oneline -5`, `git ls-files ml scripts`) | Low | User to run and share the output; commit Step 3B if not yet committed |
 | Stray files in `E:\cloudcost-ai\` (parent of the repo): leftover `data_generator\` folder, `docs\`, `pytest.ini` | Low | Not part of the repo. Clean up after confirming nothing needed is in them; never commit them |
 | Course code mismatch CS793 (top sheet) vs PROJ-CS781 (report) | Medium (submission) | User to confirm with guide |
 | Report figures (MAE 6.107 etc., 7 flagged days) unverified and will change | Medium | Re-measure in Steps 6-8; do not quote old numbers |

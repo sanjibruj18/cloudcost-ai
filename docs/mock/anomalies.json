@@ -1,0 +1,31 @@
+{
+  "dataset_id": "ds_0001",
+  "method": "rolling_mean_3sd",
+  "service": "Compute",
+  "rule_description": "Flag a day above the previous 28-day mean plus 3 standard deviations (at least 14 days of history).",
+  "series": [
+    {
+      "date": "2025-11-21",
+      "cost_usd": 70.1,
+      "threshold_usd": 82.4,
+      "is_flagged": false
+    },
+    {
+      "date": "2025-11-22",
+      "cost_usd": 154.36,
+      "threshold_usd": 82.9,
+      "is_flagged": true
+    }
+  ],
+  "events": [
+    {
+      "event_id": "an_0001",
+      "date": "2025-11-22",
+      "service": "Compute",
+      "observed_cost_usd": 154.36,
+      "threshold_usd": 82.9,
+      "review_status": "pending"
+    }
+  ],
+  "evaluation": null
+}

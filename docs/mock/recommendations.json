@@ -1,0 +1,21 @@
+{
+  "total": 1,
+  "items": [
+    {
+      "recommendation_id": "rec_0001",
+      "category": "idle_resource",
+      "service": "Compute",
+      "resource_id": "res-0007",
+      "title": "Review idle virtual machine",
+      "evidence": [
+        "Peak CPU 3.8% over 14 days",
+        "Running 168 hours per week"
+      ],
+      "suggested_action": "Check whether the instance is still needed; consider removal after review.",
+      "estimated_monthly_saving_usd": 60.0,
+      "saving_is_estimate": true,
+      "safety_note": "Advisory only. The platform never changes cloud resources.",
+      "status": "pending"
+    }
+  ]
+}

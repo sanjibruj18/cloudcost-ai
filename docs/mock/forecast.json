@@ -1,0 +1,47 @@
+{
+  "dataset_id": "ds_0001",
+  "model_name": "linear_regression",
+  "horizon_days": 1,
+  "train_period": {
+    "start": "2024-01-08",
+    "end": "2025-08-07"
+  },
+  "test_period": {
+    "start": "2025-08-08",
+    "end": "2025-12-30"
+  },
+  "metrics": {
+    "mae": 5.5,
+    "rmse": 8.2,
+    "mape": 4.1,
+    "wape": null
+  },
+  "points": [
+    {
+      "date": "2025-08-08",
+      "actual": 131.2,
+      "predicted": 129.8
+    },
+    {
+      "date": "2025-08-09",
+      "actual": 112.4,
+      "predicted": 114.0
+    }
+  ],
+  "comparison": [
+    {
+      "mae": 7.0,
+      "rmse": 10.9,
+      "mape": 5.5,
+      "wape": null,
+      "model_name": "seasonal_naive"
+    },
+    {
+      "mae": 5.5,
+      "rmse": 8.2,
+      "mape": 4.1,
+      "wape": null,
+      "model_name": "linear_regression"
+    }
+  ]
+}

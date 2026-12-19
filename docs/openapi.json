@@ -1,0 +1,1666 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CloudCost API",
+    "description": "Backend for the AI-Powered Cloud Cost Optimization & Forecasting Platform. All data is simulated. Recommendations are advisory; the platform never changes cloud resources.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Is the API running?",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/datasets/upload": {
+      "post": {
+        "tags": [
+          "Datasets"
+        ],
+        "summary": "Validate and register a billing CSV",
+        "operationId": "upload_dataset_datasets_upload_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_dataset_datasets_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetUploadResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The file failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "File larger than MAX_UPLOAD_MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not implemented yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cost/summary": {
+      "get": {
+        "tags": [
+          "Cost"
+        ],
+        "summary": "Totals, daily average, service breakdown and daily series",
+        "operationId": "cost_summary_cost_summary_get",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dataset to use. If omitted, the most recently uploaded dataset is used.",
+              "title": "Dataset Id"
+            },
+            "description": "Dataset to use. If omitted, the most recently uploaded dataset is used."
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive, YYYY-MM-DD.",
+              "title": "Start Date"
+            },
+            "description": "Inclusive, YYYY-MM-DD."
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive, YYYY-MM-DD.",
+              "title": "End Date"
+            },
+            "description": "Inclusive, YYYY-MM-DD."
+          },
+          {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Service"
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Environment"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostSummaryResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Dataset not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not implemented yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/forecast": {
+      "get": {
+        "tags": [
+          "Forecast"
+        ],
+        "summary": "Actual vs predicted cost, metrics and model comparison",
+        "operationId": "forecast_forecast_get",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dataset to use. If omitted, the most recently uploaded dataset is used.",
+              "title": "Dataset Id"
+            },
+            "description": "Dataset to use. If omitted, the most recently uploaded dataset is used."
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "seasonal_naive",
+                "linear_regression",
+                "arima",
+                "lstm"
+              ],
+              "type": "string",
+              "default": "linear_regression",
+              "title": "Model"
+            }
+          },
+          {
+            "name": "horizon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Horizon",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Dataset not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not implemented yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/anomalies": {
+      "get": {
+        "tags": [
+          "Anomalies"
+        ],
+        "summary": "Flagged days, threshold series and (if labelled) precision and recall",
+        "operationId": "anomalies_anomalies_get",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dataset to use. If omitted, the most recently uploaded dataset is used.",
+              "title": "Dataset Id"
+            },
+            "description": "Dataset to use. If omitted, the most recently uploaded dataset is used."
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "rolling_mean_3sd",
+                "median_mad"
+              ],
+              "type": "string",
+              "default": "rolling_mean_3sd",
+              "title": "Method"
+            }
+          },
+          {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Omit for the daily total.",
+              "title": "Service"
+            },
+            "description": "Omit for the daily total."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnomalyResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Dataset not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not implemented yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recommendations": {
+      "get": {
+        "tags": [
+          "Recommendations"
+        ],
+        "summary": "Advisory actions with evidence and estimated savings",
+        "operationId": "recommendations_recommendations_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ReviewStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by review status.",
+              "title": "Status"
+            },
+            "description": "Filter by review status."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationsResponse"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not implemented yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recommendations/{recommendation_id}/review": {
+      "post": {
+        "tags": [
+          "Recommendations"
+        ],
+        "summary": "Record a human decision on a recommendation",
+        "operationId": "review_recommendation_recommendations__recommendation_id__review_post",
+        "parameters": [
+          {
+            "name": "recommendation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Recommendation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recommendation not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not implemented yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AnomalyEvaluation": {
+        "properties": {
+          "precision": {
+            "type": "number",
+            "title": "Precision"
+          },
+          "recall": {
+            "type": "number",
+            "title": "Recall"
+          },
+          "true_positives": {
+            "type": "integer",
+            "title": "True Positives"
+          },
+          "false_alerts": {
+            "type": "integer",
+            "title": "False Alerts"
+          },
+          "labelled_anomalies": {
+            "type": "integer",
+            "title": "Labelled Anomalies"
+          }
+        },
+        "type": "object",
+        "required": [
+          "precision",
+          "recall",
+          "true_positives",
+          "false_alerts",
+          "labelled_anomalies"
+        ],
+        "title": "AnomalyEvaluation"
+      },
+      "AnomalyEvent": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service",
+            "description": "null means the daily total."
+          },
+          "observed_cost_usd": {
+            "type": "number",
+            "title": "Observed Cost Usd"
+          },
+          "threshold_usd": {
+            "type": "number",
+            "title": "Threshold Usd"
+          },
+          "review_status": {
+            "$ref": "#/components/schemas/ReviewStatus",
+            "default": "pending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "date",
+          "observed_cost_usd",
+          "threshold_usd"
+        ],
+        "title": "AnomalyEvent"
+      },
+      "AnomalyPoint": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "threshold_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold Usd",
+            "description": "null while history is too short."
+          },
+          "is_flagged": {
+            "type": "boolean",
+            "title": "Is Flagged"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "cost_usd",
+          "is_flagged"
+        ],
+        "title": "AnomalyPoint"
+      },
+      "AnomalyResponse": {
+        "properties": {
+          "dataset_id": {
+            "type": "string",
+            "title": "Dataset Id"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "rolling_mean_3sd",
+              "median_mad"
+            ],
+            "title": "Method"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service"
+          },
+          "rule_description": {
+            "type": "string",
+            "title": "Rule Description"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/AnomalyPoint"
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/AnomalyEvent"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "evaluation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnomalyEvaluation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only when the data has is_injected_anomaly labels."
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset_id",
+          "method",
+          "rule_description",
+          "series",
+          "events"
+        ],
+        "title": "AnomalyResponse",
+        "examples": [
+          {
+            "dataset_id": "ds_0001",
+            "events": [
+              {
+                "date": "2025-11-22",
+                "event_id": "an_0001",
+                "observed_cost_usd": 154.36,
+                "review_status": "pending",
+                "service": "Compute",
+                "threshold_usd": 82.9
+              }
+            ],
+            "method": "rolling_mean_3sd",
+            "rule_description": "Flag a day above the previous 28-day mean plus 3 standard deviations (at least 14 days of history).",
+            "series": [
+              {
+                "cost_usd": 70.1,
+                "date": "2025-11-21",
+                "is_flagged": false,
+                "threshold_usd": 82.4
+              },
+              {
+                "cost_usd": 154.36,
+                "date": "2025-11-22",
+                "is_flagged": true,
+                "threshold_usd": 82.9
+              }
+            ],
+            "service": "Compute"
+          }
+        ]
+      },
+      "Body_upload_dataset_datasets_upload_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Billing CSV (see docs/data_schema.md)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_dataset_datasets_upload_post"
+      },
+      "CostSummaryResponse": {
+        "properties": {
+          "dataset_id": {
+            "type": "string",
+            "title": "Dataset Id"
+          },
+          "dataset_type": {
+            "type": "string",
+            "title": "Dataset Type"
+          },
+          "currency": {
+            "type": "string",
+            "const": "USD",
+            "title": "Currency",
+            "default": "USD"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Date"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "title": "End Date"
+          },
+          "n_days": {
+            "type": "integer",
+            "title": "N Days"
+          },
+          "total_cost_usd": {
+            "type": "number",
+            "title": "Total Cost Usd"
+          },
+          "daily_average_usd": {
+            "type": "number",
+            "title": "Daily Average Usd"
+          },
+          "service_breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceCost"
+            },
+            "type": "array",
+            "title": "Service Breakdown"
+          },
+          "daily_costs": {
+            "items": {
+              "$ref": "#/components/schemas/DailyCost"
+            },
+            "type": "array",
+            "title": "Daily Costs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset_id",
+          "dataset_type",
+          "start_date",
+          "end_date",
+          "n_days",
+          "total_cost_usd",
+          "daily_average_usd",
+          "service_breakdown",
+          "daily_costs"
+        ],
+        "title": "CostSummaryResponse",
+        "examples": [
+          {
+            "currency": "USD",
+            "daily_average_usd": 126.12,
+            "daily_costs": [
+              {
+                "cost_usd": 119.45,
+                "date": "2024-01-01"
+              },
+              {
+                "cost_usd": 112.3,
+                "date": "2024-01-02"
+              }
+            ],
+            "dataset_id": "ds_0001",
+            "dataset_type": "synthetic_simulation",
+            "end_date": "2025-12-30",
+            "n_days": 730,
+            "service_breakdown": [
+              {
+                "service": "Compute",
+                "share_pct": 49.12,
+                "total_cost_usd": 45218.77
+              },
+              {
+                "service": "Storage",
+                "share_pct": 23.2,
+                "total_cost_usd": 21359.84
+              }
+            ],
+            "start_date": "2024-01-01",
+            "total_cost_usd": 92064.02
+          }
+        ]
+      },
+      "DailyCost": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "cost_usd"
+        ],
+        "title": "DailyCost"
+      },
+      "DatasetUploadResponse": {
+        "properties": {
+          "dataset_id": {
+            "type": "string",
+            "title": "Dataset Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "row_count": {
+            "type": "integer",
+            "title": "Row Count"
+          },
+          "n_days": {
+            "type": "integer",
+            "title": "N Days"
+          },
+          "date_min": {
+            "type": "string",
+            "format": "date",
+            "title": "Date Min"
+          },
+          "date_max": {
+            "type": "string",
+            "format": "date",
+            "title": "Date Max"
+          },
+          "services": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Services"
+          },
+          "dataset_type": {
+            "type": "string",
+            "title": "Dataset Type",
+            "description": "Value of the dataset_type column, e.g. synthetic_simulation."
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          },
+          "validation_status": {
+            "type": "string",
+            "const": "valid",
+            "title": "Validation Status",
+            "default": "valid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset_id",
+          "filename",
+          "row_count",
+          "n_days",
+          "date_min",
+          "date_max",
+          "services",
+          "dataset_type"
+        ],
+        "title": "DatasetUploadResponse",
+        "examples": [
+          {
+            "dataset_id": "ds_0001",
+            "dataset_type": "synthetic_simulation",
+            "date_max": "2025-12-30",
+            "date_min": "2024-01-01",
+            "filename": "synthetic_cloud_billing_dataset.csv",
+            "n_days": 730,
+            "row_count": 2920,
+            "services": [
+              "Compute",
+              "Database",
+              "Networking",
+              "Storage"
+            ],
+            "validation_status": "valid",
+            "warnings": []
+          }
+        ]
+      },
+      "DateRange": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "DateRange"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse",
+        "examples": [
+          {
+            "detail": "Dataset not found."
+          }
+        ]
+      },
+      "ForecastPoint": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "actual": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual",
+            "description": "null for future days."
+          },
+          "predicted": {
+            "type": "number",
+            "title": "Predicted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "predicted"
+        ],
+        "title": "ForecastPoint"
+      },
+      "ForecastResponse": {
+        "properties": {
+          "dataset_id": {
+            "type": "string",
+            "title": "Dataset Id"
+          },
+          "model_name": {
+            "type": "string",
+            "enum": [
+              "seasonal_naive",
+              "linear_regression",
+              "arima",
+              "lstm"
+            ],
+            "title": "Model Name"
+          },
+          "horizon_days": {
+            "type": "integer",
+            "title": "Horizon Days"
+          },
+          "train_period": {
+            "$ref": "#/components/schemas/DateRange"
+          },
+          "test_period": {
+            "$ref": "#/components/schemas/DateRange"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/Metrics"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "comparison": {
+            "items": {
+              "$ref": "#/components/schemas/ModelMetrics"
+            },
+            "type": "array",
+            "title": "Comparison",
+            "description": "Metrics of every model on the same test set."
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset_id",
+          "model_name",
+          "horizon_days",
+          "train_period",
+          "test_period",
+          "metrics",
+          "points",
+          "comparison"
+        ],
+        "title": "ForecastResponse",
+        "examples": [
+          {
+            "comparison": [
+              {
+                "mae": 7.0,
+                "mape": 5.5,
+                "model_name": "seasonal_naive",
+                "rmse": 10.9
+              },
+              {
+                "mae": 5.5,
+                "mape": 4.1,
+                "model_name": "linear_regression",
+                "rmse": 8.2
+              }
+            ],
+            "dataset_id": "ds_0001",
+            "horizon_days": 1,
+            "metrics": {
+              "mae": 5.5,
+              "mape": 4.1,
+              "rmse": 8.2
+            },
+            "model_name": "linear_regression",
+            "points": [
+              {
+                "actual": 131.2,
+                "date": "2025-08-08",
+                "predicted": 129.8
+              },
+              {
+                "actual": 112.4,
+                "date": "2025-08-09",
+                "predicted": 114.0
+              }
+            ],
+            "test_period": {
+              "end": "2025-12-30",
+              "start": "2025-08-08"
+            },
+            "train_period": {
+              "end": "2025-08-07",
+              "start": "2024-01-08"
+            }
+          }
+        ]
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "app": {
+            "type": "string",
+            "title": "App"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "app",
+          "version",
+          "environment"
+        ],
+        "title": "HealthResponse"
+      },
+      "Horizon": {
+        "type": "integer",
+        "enum": [
+          1,
+          7,
+          30
+        ],
+        "title": "Horizon",
+        "description": "Forecast horizon in days."
+      },
+      "Metrics": {
+        "properties": {
+          "mae": {
+            "type": "number",
+            "title": "Mae"
+          },
+          "rmse": {
+            "type": "number",
+            "title": "Rmse"
+          },
+          "mape": {
+            "type": "number",
+            "title": "Mape"
+          },
+          "wape": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wape",
+            "description": "Only when the data has zero-cost days."
+          }
+        },
+        "type": "object",
+        "required": [
+          "mae",
+          "rmse",
+          "mape"
+        ],
+        "title": "Metrics"
+      },
+      "ModelMetrics": {
+        "properties": {
+          "mae": {
+            "type": "number",
+            "title": "Mae"
+          },
+          "rmse": {
+            "type": "number",
+            "title": "Rmse"
+          },
+          "mape": {
+            "type": "number",
+            "title": "Mape"
+          },
+          "wape": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wape",
+            "description": "Only when the data has zero-cost days."
+          },
+          "model_name": {
+            "type": "string",
+            "enum": [
+              "seasonal_naive",
+              "linear_regression",
+              "arima",
+              "lstm"
+            ],
+            "title": "Model Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mae",
+          "rmse",
+          "mape",
+          "model_name"
+        ],
+        "title": "ModelMetrics"
+      },
+      "Recommendation": {
+        "properties": {
+          "recommendation_id": {
+            "type": "string",
+            "title": "Recommendation Id"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "idle_resource",
+              "downsize",
+              "autoscaling",
+              "schedule_shutdown",
+              "unattached_storage",
+              "cost_anomaly"
+            ],
+            "title": "Category"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "resource_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "suggested_action": {
+            "type": "string",
+            "title": "Suggested Action"
+          },
+          "estimated_monthly_saving_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Monthly Saving Usd",
+            "description": "An ESTIMATE, never a verified saving."
+          },
+          "saving_is_estimate": {
+            "type": "boolean",
+            "title": "Saving Is Estimate",
+            "default": true
+          },
+          "safety_note": {
+            "type": "string",
+            "title": "Safety Note",
+            "default": "Advisory only. The platform never changes cloud resources."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReviewStatus",
+            "default": "pending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recommendation_id",
+          "category",
+          "service",
+          "title",
+          "evidence",
+          "suggested_action"
+        ],
+        "title": "Recommendation"
+      },
+      "RecommendationsResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Recommendation"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "RecommendationsResponse",
+        "examples": [
+          {
+            "items": [
+              {
+                "category": "idle_resource",
+                "estimated_monthly_saving_usd": 60.0,
+                "evidence": [
+                  "Peak CPU 3.8% over 14 days",
+                  "Running 168 hours per week"
+                ],
+                "recommendation_id": "rec_0001",
+                "resource_id": "res-0007",
+                "safety_note": "Advisory only. The platform never changes cloud resources.",
+                "saving_is_estimate": true,
+                "service": "Compute",
+                "status": "pending",
+                "suggested_action": "Check whether the instance is still needed; consider removal after review.",
+                "title": "Review idle virtual machine"
+              }
+            ],
+            "total": 1
+          }
+        ]
+      },
+      "ReviewDecision": {
+        "type": "string",
+        "enum": [
+          "accepted",
+          "rejected",
+          "deferred"
+        ],
+        "title": "ReviewDecision"
+      },
+      "ReviewRequest": {
+        "properties": {
+          "reviewer": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Reviewer"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/ReviewDecision"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reviewer",
+          "decision"
+        ],
+        "title": "ReviewRequest",
+        "examples": [
+          {
+            "decision": "accepted",
+            "notes": "Confirmed with the project owner.",
+            "reviewer": "Shankadeep Dey"
+          }
+        ]
+      },
+      "ReviewResponse": {
+        "properties": {
+          "recommendation_id": {
+            "type": "string",
+            "title": "Recommendation Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReviewStatus"
+          },
+          "reviewer": {
+            "type": "string",
+            "title": "Reviewer"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/ReviewDecision"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "reviewed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reviewed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recommendation_id",
+          "status",
+          "reviewer",
+          "decision",
+          "reviewed_at"
+        ],
+        "title": "ReviewResponse",
+        "examples": [
+          {
+            "decision": "accepted",
+            "notes": "Confirmed with the project owner.",
+            "recommendation_id": "rec_0001",
+            "reviewed_at": "2026-01-10T10:30:00Z",
+            "reviewer": "Shankadeep Dey",
+            "status": "accepted"
+          }
+        ]
+      },
+      "ReviewStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "accepted",
+          "rejected",
+          "deferred"
+        ],
+        "title": "ReviewStatus"
+      },
+      "ServiceCost": {
+        "properties": {
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "total_cost_usd": {
+            "type": "number",
+            "title": "Total Cost Usd"
+          },
+          "share_pct": {
+            "type": "number",
+            "title": "Share Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service",
+          "total_cost_usd",
+          "share_pct"
+        ],
+        "title": "ServiceCost"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "ValidationErrorResponse": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "errors"
+        ],
+        "title": "ValidationErrorResponse",
+        "description": "Returned with HTTP 422 when an uploaded file is rejected.",
+        "examples": [
+          {
+            "detail": "The file failed validation.",
+            "errors": [
+              "Missing required column(s): cost_usd."
+            ],
+            "warnings": []
+          }
+        ]
+      }
+    }
+  }
+}
