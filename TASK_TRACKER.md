@@ -1,7 +1,7 @@
 # TASK_TRACKER.md
 
 Project: AI-Powered Cloud Cost Optimization & Forecasting Platform (CSE/26/GROUP/02)
-Last updated: 19 December 2026 (after Step 4)
+Last updated: 19 December 2026 (after Step 5A)
 
 Status legend: DONE = built and verified by the user on their machine | IN PROGRESS | NOT STARTED.
 Only mark DONE when the user has run it and shown the output.
@@ -15,8 +15,8 @@ Only mark DONE when the user has run it and shown the output.
 | 3A | Preprocessing library (validation, aggregation, features, split) | W1-2 | DONE | `pytest`: 59 passed, no warnings; `preview_preprocessing.py` output matched reference (723 usable days; train 578, test 145); pushed to GitHub |
 | 3B | Exploratory analysis (figures, ADF test, ACF/PACF) | W1-2 | DONE | `pytest -q`: 66 passed; `run_eda.py` output matched reference (ADF level p=0.7769, first difference stationary); 6 figures + summary written |
 | 4 | FastAPI skeleton, health check, API contract in `docs/` | W1-2 | DONE | `pytest -q`: 103 passed; server ran on port 8000; /health ok; /forecast horizon=7 -> 501, horizon=5 -> 422; /docs 200; openapi.json and 9 mock files exported |
-| 5A | MongoDB Atlas connection and storage layer (+ `check_db.py`) | W2 | IN PROGRESS (code delivered, awaiting user run; Atlas cluster not yet created) | Assistant sandbox only: 119 tests pass using an in-memory fake; not yet run against real Atlas |
-| 5B | Upload endpoint and cost summary | W2 | NOT STARTED | |
+| 5A | MongoDB Atlas connection and storage layer (+ `check_db.py`) | W2 | DONE | `pytest -q`: 119 passed; `check_db.py` against real Atlas: connected (server 8.0.40), saved/read back 360 rows, all matches True, 0 leftovers, DATABASE CHECK PASSED; pushed (3f7092f) |
+| 5B | Upload endpoint and cost summary | W2 | IN PROGRESS (code delivered, awaiting user run) | Assistant sandbox only; not yet verified by the user |
 | 6 | Seasonal-naive and Linear Regression, fair evaluation | W2 | NOT STARTED | |
 | 7 | ARIMA/SARIMA and LSTM (add TensorFlow), same test set, 7/30-day horizons | W3 | NOT STARTED | |
 | 8 | Anomaly detection (28-day rule, MAD, per-service, precision/recall) | W3 | NOT STARTED | |
@@ -24,6 +24,11 @@ Only mark DONE when the user has run it and shown the output.
 | 10 | React frontend (6 screens, review workflow) | W2-4 | NOT STARTED | |
 | 11 | Testing, Docker, GitHub Actions, deployment | W5 | NOT STARTED | |
 | 12 | Report updates, slides, viva rehearsal | W6 | NOT STARTED | |
+
+## Step 5A detail
+
+Delivered: `backend/app/db/{mongo.py, repository.py}`, `scripts/check_db.py`, `backend/tests/test_repository.py` (16 tests); `config.py` gained `mongodb_timeout_ms`; `certifi` and `mongomock` added to the requirements files.
+Verified (user's machine): 119 tests passed; real Atlas M0 cluster reachable, indexes created, round trip of the 90-day sample matched, cleanup left 0 documents. Atlas setup done by the user (cluster, database user, IP access, `.env`); the connection string is never committed or shared.
 
 ## Step 4 detail
 
