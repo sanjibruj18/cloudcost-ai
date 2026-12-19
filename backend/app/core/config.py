@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     mongodb_uri: str = ""            # filled in Step 5; never commit the real value
     mongodb_db_name: str = "cloudcost"
+    mongodb_timeout_ms: int = 5000   # how long to wait for the database before failing
     max_upload_mb: int = 10
 
     @property

@@ -1,7 +1,7 @@
 # TASK_TRACKER.md
 
 Project: AI-Powered Cloud Cost Optimization & Forecasting Platform (CSE/26/GROUP/02)
-Last updated: 18 December 2026 (after Step 3B)
+Last updated: 19 December 2026 (after Step 4)
 
 Status legend: DONE = built and verified by the user on their machine | IN PROGRESS | NOT STARTED.
 Only mark DONE when the user has run it and shown the output.
@@ -14,8 +14,9 @@ Only mark DONE when the user has run it and shown the output.
 | 2 | Data generator (billing + resources) | W1 | DONE | `generate_all` output matched reference; `pytest`: 18 passed; line counts 2921 and 61; identical SHA-256 on two runs |
 | 3A | Preprocessing library (validation, aggregation, features, split) | W1-2 | DONE | `pytest`: 59 passed, no warnings; `preview_preprocessing.py` output matched reference (723 usable days; train 578, test 145); pushed to GitHub |
 | 3B | Exploratory analysis (figures, ADF test, ACF/PACF) | W1-2 | DONE | `pytest -q`: 66 passed; `run_eda.py` output matched reference (ADF level p=0.7769, first difference stationary); 6 figures + summary written |
-| 4 | FastAPI skeleton, health check, API contract in `docs/` | W1-2 | IN PROGRESS (code delivered, awaiting user run) | Assistant sandbox only; not yet verified by the user |
-| 5 | MongoDB Atlas connection, upload and validation endpoint | W2 | NOT STARTED | |
+| 4 | FastAPI skeleton, health check, API contract in `docs/` | W1-2 | DONE | `pytest -q`: 103 passed; server ran on port 8000; /health ok; /forecast horizon=7 -> 501, horizon=5 -> 422; /docs 200; openapi.json and 9 mock files exported |
+| 5A | MongoDB Atlas connection and storage layer (+ `check_db.py`) | W2 | IN PROGRESS (code delivered, awaiting user run; Atlas cluster not yet created) | Assistant sandbox only: 119 tests pass using an in-memory fake; not yet run against real Atlas |
+| 5B | Upload endpoint and cost summary | W2 | NOT STARTED | |
 | 6 | Seasonal-naive and Linear Regression, fair evaluation | W2 | NOT STARTED | |
 | 7 | ARIMA/SARIMA and LSTM (add TensorFlow), same test set, 7/30-day horizons | W3 | NOT STARTED | |
 | 8 | Anomaly detection (28-day rule, MAD, per-service, precision/recall) | W3 | NOT STARTED | |
@@ -23,6 +24,11 @@ Only mark DONE when the user has run it and shown the output.
 | 10 | React frontend (6 screens, review workflow) | W2-4 | NOT STARTED | |
 | 11 | Testing, Docker, GitHub Actions, deployment | W5 | NOT STARTED | |
 | 12 | Report updates, slides, viva rehearsal | W6 | NOT STARTED | |
+
+## Step 4 detail
+
+Delivered: `backend/app/{main.py, core/config.py, api/health.py, api/routes.py, schemas/contract.py}`, `backend/tests/test_api.py` (37 tests), `scripts/export_openapi.py`, `docs/api_contract.md`, `docs/openapi.json`, `docs/mock/*.json` (illustrative values only). Added `httpx2` to `requirements-dev.txt`.
+Verified (user's machine): 103 tests passed; API served on http://localhost:8000; unbuilt endpoints return 501; invalid values return 422; Swagger docs at /docs.
 
 ## Step 3B detail
 
@@ -73,6 +79,11 @@ Verified results (user's machine, Windows, Python 3.12.0):
 | Resource `planted_issue` is ground truth for tests only | The recommendation engine must never read it |
 | Off-hours rule applies to Compute and Database only | Storage and Networking have no scheduling |
 | Generator tests check structure, not exact random values | Stay valid across numpy/pandas versions |
+| Unbuilt API endpoints return HTTP 501 with the step number | Honest status; the contract stays fixed while handlers are filled in one at a time |
+| API contract changes must be additive; mock JSON in `docs/mock/` is generated from tested schema examples | Frontend can build in parallel without breaking |
+| MongoDB: dataset ids are sequential (ds_0001...) from a counters collection; unique index on (dataset_id, date, service); failed saves are rolled back | Predictable ids for demos; no duplicate or half-saved datasets |
+| The connection string lives only in the git-ignored `.env`; `check_db.py` never prints it | Security |
+| `check_db.py` uses temporary id `ds_dbcheck` and deletes it afterwards | Does not consume real dataset ids or leave data behind |
 | Missing days in uploaded billing data are a validation ERROR (no auto-fill) | Forecasting needs a continuous daily series; silent interpolation would alter data |
 | Validation slice = last 15% of the training part; tune on fit/validation, refit on train, test once | Keeps the test set untouched (plan section 6.2) |
 | Stationarity tests and ACF/PACF use the training period only | No peeking at the test period when choosing ARIMA settings |
