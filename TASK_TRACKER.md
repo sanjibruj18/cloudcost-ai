@@ -1,7 +1,7 @@
 # TASK_TRACKER.md
 
 Project: AI-Powered Cloud Cost Optimization & Forecasting Platform (CSE/26/GROUP/02)
-Last updated: 19 December 2026 (after Step 5A)
+Last updated: 19 December 2026 (after Step 5B)
 
 Status legend: DONE = built and verified by the user on their machine | IN PROGRESS | NOT STARTED.
 Only mark DONE when the user has run it and shown the output.
@@ -16,14 +16,19 @@ Only mark DONE when the user has run it and shown the output.
 | 3B | Exploratory analysis (figures, ADF test, ACF/PACF) | W1-2 | DONE | `pytest -q`: 66 passed; `run_eda.py` output matched reference (ADF level p=0.7769, first difference stationary); 6 figures + summary written |
 | 4 | FastAPI skeleton, health check, API contract in `docs/` | W1-2 | DONE | `pytest -q`: 103 passed; server ran on port 8000; /health ok; /forecast horizon=7 -> 501, horizon=5 -> 422; /docs 200; openapi.json and 9 mock files exported |
 | 5A | MongoDB Atlas connection and storage layer (+ `check_db.py`) | W2 | DONE | `pytest -q`: 119 passed; `check_db.py` against real Atlas: connected (server 8.0.40), saved/read back 360 rows, all matches True, 0 leftovers, DATABASE CHECK PASSED; pushed (3f7092f) |
-| 5B | Upload endpoint and cost summary | W2 | IN PROGRESS (code delivered, awaiting user run) | Assistant sandbox only; not yet verified by the user |
-| 6 | Seasonal-naive and Linear Regression, fair evaluation | W2 | NOT STARTED | |
+| 5B | Upload endpoint and cost summary | W2 | DONE | `pytest -q`: 153 passed; real upload returned 200 (ds_0001, 2,920 rows in Atlas); cost summary total 92064.02, avg 126.12, Compute Feb 2024 = 1701.08; invalid filter -> 422; README upload -> 422; pushed (7e3a87d, b664192) |
+| 6 | Seasonal-naive and Linear Regression, fair evaluation | W2 | IN PROGRESS (code delivered, awaiting user run) | Assistant sandbox only: 178 tests pass; results identical on two library stacks; not yet verified by the user |
 | 7 | ARIMA/SARIMA and LSTM (add TensorFlow), same test set, 7/30-day horizons | W3 | NOT STARTED | |
 | 8 | Anomaly detection (28-day rule, MAD, per-service, precision/recall) | W3 | NOT STARTED | |
 | 9 | Resource recommendation engine | W4 | NOT STARTED | |
 | 10 | React frontend (6 screens, review workflow) | W2-4 | NOT STARTED | |
 | 11 | Testing, Docker, GitHub Actions, deployment | W5 | NOT STARTED | |
 | 12 | Report updates, slides, viva rehearsal | W6 | NOT STARTED | |
+
+## Step 5B detail
+
+Delivered: `backend/app/api/deps.py`, `backend/app/services/cost.py`, real handlers in `routes.py`, `main.py` (lifespan, 503 handler), `AvailableFilters` in the contract, `backend/tests/test_upload_and_cost.py`; updated `test_api.py` and `docs/api_contract.md`.
+Verified (user's machine, real Atlas): 153 tests passed; the real 2,920-row file uploaded as ds_0001; cost summary values match the generator exactly; filters, 422/404/413/503 behaviours as designed.
 
 ## Step 5A detail
 
@@ -89,6 +94,8 @@ Verified results (user's machine, Windows, Python 3.12.0):
 | MongoDB: dataset ids are sequential (ds_0001...) from a counters collection; unique index on (dataset_id, date, service); failed saves are rolled back | Predictable ids for demos; no duplicate or half-saved datasets |
 | The connection string lives only in the git-ignored `.env`; `check_db.py` never prints it | Security |
 | `check_db.py` uses temporary id `ds_dbcheck` and deletes it afterwards | Does not consume real dataset ids or leave data behind |
+| Cost summary `n_days` counts calendar days and fills empty days with 0.0 | Continuous series for charts; average is total divided by calendar days |
+| Upload accepts only .csv, validates fully, stores nothing when invalid, keeps only the base file name | Security and data quality |
 | Missing days in uploaded billing data are a validation ERROR (no auto-fill) | Forecasting needs a continuous daily series; silent interpolation would alter data |
 | Validation slice = last 15% of the training part; tune on fit/validation, refit on train, test once | Keeps the test set untouched (plan section 6.2) |
 | Stationarity tests and ACF/PACF use the training period only | No peeking at the test period when choosing ARIMA settings |

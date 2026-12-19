@@ -4,7 +4,7 @@
 **Group:** CSE/26/GROUP/02, Asansol Engineering College (Project No. CSE/26/PROJECT/31)
 **Team:** Shankadeep Dey (Leader, 108001241023), Sanjib Ruj (108001241021), Isha Dutta (108001241010), Shivani Kumari Shaw (108001241025)
 **Guide:** Pranabes Gangopadhyay
-**Handover version:** 6 (after Step 5A: MongoDB connection and storage layer; Step 5B built, awaiting user verification)
+**Handover version:** 7 (after Step 5B: upload endpoint and cost summary; Step 6 built, awaiting user verification)
 **Last updated:** 19 December 2026
 
 > This document is the primary source of continuity. A new Claude conversation has NO access to earlier chats. Read all of it before doing anything. See also TASK_TRACKER.md.
@@ -110,6 +110,12 @@ Created: `backend/app/core/config.py` (`Settings` from environment/.env: app_nam
 Verified results (user's machine): `pytest -q` 103 passed; `export_openapi.py` wrote `docs\openapi.json` and 9 mock files; uvicorn started on port 8000; `GET /health` returned status ok / app CloudCost API / version 0.1.0 / environment development; `GET /forecast?horizon=7` returned 501; `GET /forecast?horizon=5` returned 422; `/docs` and `/openapi.json` returned 200.
 Contract summary (v0.1; additive changes only): GET /health; POST /datasets/upload (Step 5B); GET /cost/summary (Step 5B); GET /forecast `model` in {seasonal_naive, linear_regression, arima, lstm}, `horizon` in {1, 7, 30}; GET /anomalies `method` in {rolling_mean_3sd, median_mad}, optional `service`; GET /recommendations optional `status`; POST /recommendations/{id}/review body {reviewer, decision in {accepted, rejected, deferred}, notes}. Review statuses: pending, accepted, rejected, deferred. Every data endpoint takes an optional `dataset_id` (default: latest uploaded dataset). Open questions are listed at the end of `docs/api_contract.md` (resource inventory upload, dataset listing endpoint, anomaly review status).
 
+### Step 5B: Upload endpoint and cost summary. DONE (verified by the user against real Atlas)
+Created: `backend/app/api/deps.py` (`get_db`: connects on first use, creates indexes, HTTP 503 if MONGODB_URI is missing; connection errors become 503 via the handler in main.py), `backend/app/services/cost.py` (`build_cost_summary`, `InvalidRequest`), `backend/tests/test_upload_and_cost.py`. Modified: `backend/app/api/routes.py` (real `POST /datasets/upload` and `GET /cost/summary`; forecast, anomalies, recommendations and review still return 501), `backend/app/main.py` (lifespan closes the Mongo client; `PyMongoError` -> 503 "The database is unavailable or returned an error"), `backend/app/schemas/contract.py` (new `AvailableFilters`; optional `available_filters` on `CostSummaryResponse`), `backend/tests/test_api.py` (those two endpoints are no longer 501; `get_db` is overridden with an in-memory fake), `docs/api_contract.md` (section "Behaviour of the built endpoints"), `docs/openapi.json`, `docs/mock/cost_summary.json`.
+Behaviour: upload accepts only `.csv` (else 422 body {detail, errors, warnings}), limit MAX_UPLOAD_MB (413), validates with `ml.preprocessing.validation.load_billing` (422 with reasons, nothing stored), keeps only the base file name, returns 200 with dataset_id (ds_0001...), row_count, n_days, date range, services, dataset_type, warnings, validation_status. Cost summary: period clamped to the dataset; `n_days` = CALENDAR days in the period; `daily_costs` has one entry per calendar day (0.0 where nothing matched); `daily_average_usd = total / n_days`; breakdown sorted by cost; region/environment/service must exist in the dataset (422 lists the allowed values); no dataset -> 404; money rounded to 2 decimals. Dependency note: FastAPI resolves `get_db` before validating the request, so a missing database gives 503 even for an invalid request.
+Verified results (user's machine, real Atlas): `pytest -q` 153 passed; `export_openapi.py` wrote 10 files; uvicorn log shows POST /datasets/upload 200 (the real 2,920-row file; dataset ds_0001), GET /cost/summary 200; `GET /cost/summary` returned dataset_id ds_0001, 2024-01-01 to 2025-12-30, n_days 730, total_cost_usd 92064.02, daily_average_usd 126.12; service breakdown Compute 45218.77 (49.12%), Storage 21359.84 (23.2%), Database 17817.27 (19.35%), Networking 7668.14 (8.33%); Compute for 2024-02-01..2024-02-29: n_days 29, total 1701.08; `service=Quantum` -> 422; uploading README.md -> 422 "Only .csv files are accepted". Commits `7e3a87d` (code) and `b664192` (documents) are pushed to origin/main.
+The Atlas database `cloudcost` now holds one real dataset: `ds_0001` (2,920 billing records). Do not upload the same file again unless a second copy is wanted (it would become ds_0002 and the "latest" dataset).
+
 ### Step 5A: MongoDB connection and storage layer. DONE (verified by the user against real Atlas)
 The user must first create a free MongoDB Atlas cluster (M0), a database user, allow their IP in Network Access, copy the connection string and put it in a local `.env` (never committed, never shared in chat). Created by the assistant: `backend/app/db/mongo.py` (`create_client`, `get_database`, `ping`, `ensure_indexes`, collection names; uses `certifi` for `mongodb+srv://`; raises `DatabaseNotConfigured` if MONGODB_URI is empty or still the placeholder), `backend/app/db/repository.py` (`next_dataset_id` -> ds_0001, ds_0002 via a counters collection; `save_dataset` with rollback on failure; `get_dataset`, `get_latest_dataset`, `resolve_dataset`, `load_billing_df`, `delete_dataset`; `DatasetNotFound`), `scripts/check_db.py` (connects, creates indexes, saves the 90-day sample under temporary id `ds_dbcheck`, reads it back, compares, deletes it; never prints the connection string), `backend/tests/test_repository.py` (16 tests using `mongomock`). Modified: `config.py` (adds `mongodb_timeout_ms=5000`), `requirements.txt` (adds `certifi`), `requirements-dev.txt` (adds `mongomock`).
 Database design: collections `datasets` (dataset_id, filename, uploaded_at, row_count, n_days, date_min, date_max as ISO strings, services, dataset_type, warnings), `billing_records` (one document per dataset_id + date + service with usage_units, cost_usd, region, environment, optional dataset_type and is_injected_anomaly; `date` stored as a BSON date at midnight), `counters`. Indexes: `datasets.dataset_id` unique; `datasets.uploaded_at` descending; `billing_records (dataset_id, date, service)` unique (name `dataset_date_service_unique`). Collections `resources`, `forecast_runs`, `anomaly_events`, `recommendations`, `reviews` are NOT created yet.
@@ -122,12 +128,13 @@ Note: mongomock checks unique indexes very slowly for big inserts (about 8 s for
 |---|---|
 | Environment, repo, skeleton | Working |
 | Data generator | Working; verified by user |
-| Tests | 119 passed on the user's machine (18 generator + 41 preprocessing + 7 analysis + 37 API + 16 repository) |
+| Tests | 153 passed on the user's machine (18 generator + 41 preprocessing + 7 analysis + 16 repository + 71 API/upload/cost) |
 | Preprocessing library (Step 3A) | Working; verified by user |
 | Exploratory analysis (Step 3B) | Working; verified by user |
 | FastAPI skeleton and API contract (Step 4) | Working; verified by user |
 | MongoDB connection and storage layer (Step 5A) | Working; verified by user on real Atlas |
-| Upload endpoint and cost summary (Step 5B) | Code written and tested by the assistant only (in-memory fake); NOT yet run by the user |
+| Upload endpoint and cost summary (Step 5B) | Working; verified by user on real Atlas |
+| Forecasting baseline and Linear Regression (Step 6) | Code written and tested by the assistant only; NOT yet run by the user |
 | Models, anomaly detection, recommendations | Not started |
 | Backend (FastAPI), MongoDB, frontend | Not started |
 | Docker, CI, deployment | Not started |
@@ -194,7 +201,7 @@ cloudcost-ai/
 ```
 python scripts/check_env.py
 python -m data_generator.generate_all     # regenerates all CSVs
-pytest -v                                 # 119 tests verified (Step 5B adds more)
+pytest -v                                 # 153 tests verified (Step 6 adds more)
 python scripts/check_db.py                # tests the real Atlas connection (needs .env); verified
 python scripts/preview_preprocessing.py   # runs load -> aggregate -> features -> split
 python scripts/run_eda.py                 # figures + docs/figures/eda_summary.md
@@ -221,8 +228,8 @@ React (localhost:5173) <-- JSON/HTTP --> FastAPI (localhost:8000) <--> MongoDB A
 3B. Exploratory analysis (figures, ADF stationarity test, ACF/PACF): **DONE**
 4. FastAPI skeleton, health check, API contract in `docs/`: **DONE**
 5A. MongoDB Atlas connection and storage layer: **DONE**
-5B. Upload endpoint (`POST /datasets/upload`) and `GET /cost/summary`: **BUILT, AWAITING USER VERIFICATION**
-6. Seasonal-naive and Linear Regression with fair evaluation
+5B. Upload endpoint (`POST /datasets/upload`) and `GET /cost/summary`: **DONE**
+6. Seasonal-naive and Linear Regression with fair evaluation: **BUILT, AWAITING USER VERIFICATION**
 7. ARIMA/SARIMA then LSTM (add TensorFlow), same test set; 7 and 30-day horizons with rolling-origin backtesting
 8. Anomaly detection (28-day rule, MAD, per-service) with precision and recall
 9. Resource recommendation engine
@@ -235,12 +242,15 @@ Dependencies/risks: schema drift (guard with `docs/data_schema.md` and tests); l
 
 ## E. Exact next step
 
-**Step 5B: upload endpoint and cost summary. The assistant has written and tested it (sandbox, in-memory fake database); the user has NOT yet run it.**
-Planned files: new `backend/app/api/deps.py` (database dependency `get_db`, returns HTTP 503 if the database is not configured or unreachable), new `backend/app/services/cost.py` (`build_cost_summary`), modified `backend/app/api/routes.py` (real `POST /datasets/upload` and `GET /cost/summary`), modified `backend/app/main.py` (lifespan closes the Mongo client; PyMongoError -> HTTP 503), modified `backend/app/schemas/contract.py` (adds `AvailableFilters` and an optional `available_filters` field on the cost summary), replaced `backend/tests/test_api.py` (the two endpoints are no longer 501), new `backend/tests/test_upload_and_cost.py`, appended section in `docs/api_contract.md`, regenerated `docs/openapi.json` and `docs/mock/*.json`.
-Behaviour decisions: upload accepts only `.csv` (else 422), enforces `MAX_UPLOAD_MB` (HTTP 413), validates with `ml.preprocessing.validation.load_billing` (HTTP 422 body: detail, errors, warnings), stores the base filename only, returns 200 with the `DatasetUploadResponse`. Cost summary: `n_days` is the number of CALENDAR days in the (clamped) period, days with no matching rows have cost 0.0, `daily_average_usd = total / n_days`; unknown service/region/environment values and inverted or out-of-range dates return 422; no dataset returns 404.
-After the user confirms (live upload to Atlas through `/docs` and `GET /cost/summary`), update this handover and TASK_TRACKER.md with the real results.
+**Step 6: seasonal-naive and Linear Regression forecasting with a fair evaluation. The assistant has written and tested it (sandbox: 178 tests pass, identical results on two numpy/pandas/scikit-learn stacks); the user has NOT yet run it.**
+Files: `ml/forecasting/metrics.py` (mae, rmse, mape -> None if any actual is 0, wape, compute_metrics), `ml/forecasting/models.py` (`SeasonalNaive` predicts lag_7; `LinearRegressionForecaster(calendar_encoding="numeric"|"onehot")` on the six features, one-hot = weekday indicators (Monday reference) + month indicators (January reference); `candidate_models()`), `ml/forecasting/evaluate.py` (`evaluate_models(features, models)`: fit on `fit` -> validation metrics; refit on `train` -> test metrics scored once; predict() receives features WITHOUT the target column; `EvaluationResult.metrics_table/improvement_vs/best_on_validation`), `ml/forecasting/reporting.py` (figures, `metrics_excluding_dates`, markdown writer), `scripts/run_forecast_eval.py` (writes `docs/figures/forecast_test_predictions.png`, `forecast_mae_comparison.png`, `forecast_results.md`), `ml/tests/test_forecasting.py` (25 tests).
+Reference results from the assistant's sandbox (NOT yet verified by the user; compare with the user's output): validation MAE seasonal_naive 5.293, linear_regression_numeric 5.245, linear_regression_onehot 3.814 (one-hot chosen on validation); TEST (145 days, 2025-08-08 to 2025-12-30): seasonal_naive MAE 6.893 / RMSE 14.913 / MAPE 4.744% / WAPE 4.889%; linear_regression_numeric 6.657 / 12.097 / 4.518% / 4.722%; linear_regression_onehot 5.627 / 11.303 / 3.744% / 3.991%; MAE improvement over the baseline 3.4% (numeric) and 18.4% (one-hot). Without the 3 injected-spike days in the test period (142 days): MAE 5.728 / 5.570 / 4.473. Observation: after each spike the seasonal-naive forecast repeats the spike one week later (echo), which inflates its error; Linear Regression does not. The old report's numbers (MAE 7.674 / 6.107, etc.) do NOT reproduce on the regenerated data and must not be quoted.
+Run: `python scripts/run_forecast_eval.py`, `pytest -q` (expect 178 passed).
+After the user confirms, record the user's real results here and in TASK_TRACKER.md.
 
-**After 5B: Step 6**: seasonal-naive and Linear Regression forecasting with a fair evaluation (same one-step-ahead task for every model, validation slice for tuning, test set scored once), reading data through `ml.preprocessing` and, later, the stored dataset. Prerequisite: 5B confirmed.
+Plan for the fair evaluation (from the Development Plan, section 6.2): same one-step-ahead task for every model; models are fitted on the `fit` part and scored on the `validation` slice (for choices); the chosen setup is refitted on all of `train` and scored ONCE on the untouched `test` set (2025-08-08 to 2025-12-30, 145 days); report MAE, RMSE, MAPE (and WAPE when actuals contain zeros); predictions receive features only, never the target of the day being predicted. The report's old numbers (MAE 7.674 / 6.107 / 15.863 etc.) are NOT to be quoted; only our own results.
+
+**After Step 6: Step 7**: ARIMA/SARIMA then LSTM (add TensorFlow), scored on the same test set and the same one-step-ahead task; 7- and 30-day horizons with rolling-origin backtesting; then wire `GET /forecast` (replace the 501 stub) and store forecast runs in MongoDB. Prerequisite: Step 6 confirmed.
 
 ---
 
