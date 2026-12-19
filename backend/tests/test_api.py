@@ -1,9 +1,9 @@
 """Tests for the FastAPI skeleton and the API contract."""
-import io
-
+import mongomock
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.app.api.deps import get_db
 from backend.app.core.config import Settings
 from backend.app.main import create_app
 from backend.app.schemas.contract import EXAMPLE_MODELS, first_example
@@ -21,7 +21,9 @@ EXPECTED_PATHS = {
 
 @pytest.fixture(scope="module")
 def client():
-    return TestClient(create_app(Settings(_env_file=None)))
+    app = create_app(Settings(_env_file=None))
+    app.dependency_overrides[get_db] = lambda: mongomock.MongoClient()["cloudcost_api_skeleton"]
+    return TestClient(app)
 
 
 # ------------------------------------------------------------------ basics ----
@@ -45,8 +47,6 @@ def test_docs_and_openapi_are_served(client):
 
 # ------------------------------------------------------- contract endpoints ----
 @pytest.mark.parametrize("method, url", [
-    ("get", "/cost/summary"),
-    ("get", "/cost/summary?start_date=2024-01-01&end_date=2024-02-01&service=Compute"),
     ("get", "/forecast"),
     ("get", "/forecast?model=arima&horizon=7"),
     ("get", "/anomalies?method=median_mad&service=Storage"),
@@ -57,12 +57,6 @@ def test_unbuilt_get_endpoints_return_501(client, method, url):
     response = getattr(client, method)(url)
     assert response.status_code == 501
     assert "Not implemented yet" in response.json()["detail"]
-
-
-def test_upload_accepts_a_file_then_returns_501(client):
-    files = {"file": ("billing.csv", io.BytesIO(b"date,service\n"), "text/csv")}
-    response = client.post("/datasets/upload", files=files)
-    assert response.status_code == 501
 
 
 def test_upload_without_a_file_is_a_validation_error(client):

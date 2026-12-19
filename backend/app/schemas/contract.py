@@ -103,17 +103,26 @@ class DailyCost(BaseModel):
     cost_usd: float
 
 
+class AvailableFilters(BaseModel):
+    """Values the user can pick in the Cost explorer filters."""
+    services: list[str]
+    regions: list[str]
+    environments: list[str]
+
+
 class CostSummaryResponse(BaseModel):
     dataset_id: str
     dataset_type: str
     currency: Literal["USD"] = "USD"
     start_date: date
     end_date: date
-    n_days: int
+    n_days: int = Field(description="Calendar days in the period. Days with no matching rows count as cost 0.")
     total_cost_usd: float
-    daily_average_usd: float
+    daily_average_usd: float = Field(description="total_cost_usd divided by n_days.")
     service_breakdown: list[ServiceCost]
-    daily_costs: list[DailyCost]
+    daily_costs: list[DailyCost] = Field(description="One entry per calendar day, 0.0 where nothing matched.")
+    available_filters: Optional[AvailableFilters] = Field(
+        default=None, description="Values for the filter dropdowns.")
     model_config = ConfigDict(json_schema_extra={"examples": [{
         "dataset_id": "ds_0001",
         "dataset_type": "synthetic_simulation",
@@ -131,6 +140,11 @@ class CostSummaryResponse(BaseModel):
             {"date": "2024-01-01", "cost_usd": 119.45},
             {"date": "2024-01-02", "cost_usd": 112.3},
         ],
+        "available_filters": {
+            "services": ["Compute", "Database", "Networking", "Storage"],
+            "regions": ["eu-west-1", "us-east-1", "us-west-2"],
+            "environments": ["development", "production", "staging"],
+        },
     }]})
 
 

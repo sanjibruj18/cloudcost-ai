@@ -75,8 +75,8 @@
               }
             }
           },
-          "501": {
-            "description": "Not implemented yet.",
+          "503": {
+            "description": "Database not configured or unreachable.",
             "content": {
               "application/json": {
                 "schema": {
@@ -222,8 +222,8 @@
               }
             }
           },
-          "501": {
-            "description": "Not implemented yet.",
+          "422": {
+            "description": "Invalid period or filter value.",
             "content": {
               "application/json": {
                 "schema": {
@@ -232,12 +232,12 @@
               }
             }
           },
-          "422": {
-            "description": "Validation Error",
+          "503": {
+            "description": "Database not configured or unreachable.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -791,6 +791,39 @@
           }
         ]
       },
+      "AvailableFilters": {
+        "properties": {
+          "services": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Services"
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Regions"
+          },
+          "environments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Environments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "services",
+          "regions",
+          "environments"
+        ],
+        "title": "AvailableFilters",
+        "description": "Values the user can pick in the Cost explorer filters."
+      },
       "Body_upload_dataset_datasets_upload_post": {
         "properties": {
           "file": {
@@ -835,7 +868,8 @@
           },
           "n_days": {
             "type": "integer",
-            "title": "N Days"
+            "title": "N Days",
+            "description": "Calendar days in the period. Days with no matching rows count as cost 0."
           },
           "total_cost_usd": {
             "type": "number",
@@ -843,7 +877,8 @@
           },
           "daily_average_usd": {
             "type": "number",
-            "title": "Daily Average Usd"
+            "title": "Daily Average Usd",
+            "description": "total_cost_usd divided by n_days."
           },
           "service_breakdown": {
             "items": {
@@ -857,7 +892,19 @@
               "$ref": "#/components/schemas/DailyCost"
             },
             "type": "array",
-            "title": "Daily Costs"
+            "title": "Daily Costs",
+            "description": "One entry per calendar day, 0.0 where nothing matched."
+          },
+          "available_filters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AvailableFilters"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Values for the filter dropdowns."
           }
         },
         "type": "object",
@@ -875,6 +922,24 @@
         "title": "CostSummaryResponse",
         "examples": [
           {
+            "available_filters": {
+              "environments": [
+                "development",
+                "production",
+                "staging"
+              ],
+              "regions": [
+                "eu-west-1",
+                "us-east-1",
+                "us-west-2"
+              ],
+              "services": [
+                "Compute",
+                "Database",
+                "Networking",
+                "Storage"
+              ]
+            },
             "currency": "USD",
             "daily_average_usd": 126.12,
             "daily_costs": [

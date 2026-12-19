@@ -82,3 +82,21 @@ Until its step is built, an endpoint returns **HTTP 501** `{"detail": "Not imple
 | How is the resource inventory (CPU, hours running, attached) loaded for recommendations: a second upload endpoint, or loaded with the project? The plan lists a `resources` collection but no upload endpoint. | Step 9 |
 | Is a "list datasets" endpoint needed for a dataset picker? Not in the plan; currently the latest dataset is used. | Step 5 |
 | Whether anomaly events carry their own review status, or only recommendations do. The contract includes `review_status` on anomaly events (default `pending`) as in the report's API design. | Step 8 |
+
+## Behaviour of the built endpoints (Step 5B)
+
+**POST `/datasets/upload`** (multipart field `file`)
+- Only `.csv` files. Size limit `MAX_UPLOAD_MB` (default 10): larger files return 413.
+- The file is validated with the rules in `docs/data_schema.md` (required columns, ISO dates, numeric non-negative costs, no duplicate date+service rows, no missing days, at least 30 days). A rejected file returns 422 with `errors` (reasons) and `warnings`, and nothing is stored.
+- Success returns 200 with `dataset_id` (`ds_0001`, `ds_0002`, ...), row count, day count, date range, services, `dataset_type` and any `warnings`.
+- Only the base file name is kept (folders are removed).
+- 503 if the database is not configured or cannot be reached.
+
+**GET `/cost/summary`**
+- `start_date` and `end_date` are inclusive and are clamped to the dataset's dates. A period completely outside the dataset, or `start_date` after `end_date`, returns 422.
+- `service`, `region` and `environment` must be values that exist in the dataset (see `available_filters` in the response); otherwise 422 with the allowed values.
+- `n_days` is the number of **calendar days** in the period. `daily_costs` has one entry per calendar day, with `0.0` where no row matched the filters. `daily_average_usd = total_cost_usd / n_days`.
+- `service_breakdown` is sorted from the largest to the smallest cost; it is empty when the total is 0.
+- `available_filters` lists the values for the Cost explorer dropdowns.
+- Money values are rounded to 2 decimals.
+- Region and environment are labels on each billing row (see `docs/data_schema.md`); they do not change the cost.
