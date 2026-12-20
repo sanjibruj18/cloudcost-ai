@@ -1,7 +1,7 @@
 # TASK_TRACKER.md
 
 Project: AI-Powered Cloud Cost Optimization & Forecasting Platform (CSE/26/GROUP/02)
-Last updated: 20 December 2026 (after Step 7B)
+Last updated: 20 December 2026 (after frontend step 3)
 
 Status legend: DONE = built and verified by the user on their machine | IN PROGRESS | NOT STARTED.
 Only mark DONE when the user has run it and shown the output.
@@ -24,9 +24,16 @@ Only mark DONE when the user has run it and shown the output.
 | 7D | Wire `GET /forecast`, store forecast runs in MongoDB | W3 | NOT STARTED | |
 | 8 | Anomaly detection (28-day rule, MAD, per-service, precision/recall) | W3 | NOT STARTED | |
 | 9 | Resource recommendation engine | W4 | NOT STARTED | |
-| 10 | React frontend (6 screens, review workflow) | W2-4 | NOT STARTED (part 1 is next, started early at the user's request) | |
+| 10 | React frontend (6 screens, review workflow) | W2-4 | IN PROGRESS (part 1: shell and Upload done; Overview and Cost explorer next) | `npm run lint` 0 errors, `npm run build` ok; Upload success (ds_0002, 2,920 rows) and backend rejection (422, nothing stored) verified against real Atlas; pushed (811f0d2, 2b5a82e). Not yet verified: non-CSV check, offline upload box, menu click-through |
 | 11 | Testing, Docker, GitHub Actions, deployment | W5 | NOT STARTED | |
 | 12 | Report updates, slides, viva rehearsal | W6 | NOT STARTED | |
+
+## Frontend part 1 detail (Step 10, in progress)
+
+Delivered: `frontend/` (React 19 + Vite 8, plain JavaScript, Recharts installed, Oxlint): `src/{main.jsx, App.jsx, index.css, screens.js}`, `src/api/client.js`, `src/screens/{Placeholder.jsx, Upload.jsx}`. Setup: Node v25.5.0, npm 11.8.0, create-vite 9.4.1. Pushed in `811f0d2` (project, shell, API client, placeholders) and `2b5a82e` (Upload screen).
+Verified (user's machine): lint 0 warnings and 0 errors; build ok; dev server on http://localhost:5173; shell screenshot with the backend off (dark navy, six menu items, demo pill, red "Backend offline" pill); with the backend on, green "Backend online" pill; real upload of `data/raw/synthetic_cloud_billing_dataset.csv` -> green box ds_0002, 2,920 rows, 730 days, 2024-01-01 to 2025-12-30; broken CSV -> red box "The file was rejected" with "Missing required column(s): cost_usd, region, environment."; `GET /cost/summary` afterwards -> ds_0002, 730 days, total 92064.02, average 126.12 (the rejected file stored nothing).
+Not verified: clicking all menu items, non-CSV check (README.md), "Cannot reach the backend" upload box, uvicorn log lines (200/422), 413 and 503 boxes. No automated frontend tests yet (Step 11).
+Not built: Overview, Cost explorer (next). Forecast, Anomalies and Recommendations stay placeholders until their endpoints exist (Steps 7D, 8, 9).
 
 ## Step 7B detail
 
@@ -90,6 +97,11 @@ Verified results (user's machine, Windows, Python 3.12.0):
 
 | Item | Severity | Plan |
 |------|----------|------|
+| `GET /cost/summary` returned 503 "database unavailable" at the start of the frontend test session, then worked minutes later; cause unknown, `check_db.py` not run | Medium (viva demo) | Ask the user what changed. Likely but unconfirmed: Atlas Network Access (changed public IP). Before the viva, allow the demo network's IP in Atlas |
+| Upload screen checks not yet reported: non-CSV (README.md), "Cannot reach the backend" box, uvicorn log lines, menu click-through | Low | User to run when convenient |
+| Atlas holds a duplicate dataset: ds_0001 and ds_0002 are identical (same file uploaded twice); ds_0002 is now the "latest"; no delete endpoint | Low | Leave; do not upload again without a reason |
+| Unused Vite template files in `frontend/src/assets` and `frontend/public/icons.svg` | Low | Delete later |
+| Node v25.5.0 is a non-LTS "Current" release | Low | Works with Vite 8; mention if a package warns |
 | Commit `07662ef` has the template message "Step N: <what was built>" | Low | Harmless; not rewriting history. Git tracking of Steps 3A to 7A confirmed on 20 Dec 2026 |
 | Stray files in `E:\cloudcost-ai\` (parent of the repo): leftover `data_generator\` folder, `docs\`, `pytest.ini` | Low | Not part of the repo. Clean up after confirming nothing needed is in them; never commit them |
 | Course code mismatch CS793 (top sheet) vs PROJ-CS781 (report) | Medium (submission) | User to confirm with guide |
@@ -121,6 +133,9 @@ Verified results (user's machine, Windows, Python 3.12.0):
 | ARIMA family model chosen on validation (sarima_011_011_7); the report's ARIMA(2,1,2) is kept only as a comparison | Seasonal variants win on validation and test; AIC differences among them are small |
 | LSTM: 14-day window, one LSTM layer plus one-hot weekday/month, scaling on train only, early stopping on the last 15% of samples, seed 42, deterministic ops, size (16 or 32) chosen on validation | Same information as the other models; leak-free; repeatable |
 | Backend work (7C, 7D, 8, 9) paused after 7B; frontend started early at the user's instruction | User changed the order; scope unchanged; backend resumes only when the user says so |
+| Frontend: React + Vite (plain JavaScript), Recharts for charts, Oxlint, dark navy theme; all backend calls only through `frontend/src/api/client.js`; base URL http://localhost:8000 (`VITE_API_URL`) | Matches the plan and the CORS setting; simple for a first React project |
+| Screens without a backend endpoint (Forecast, Anomalies, Recommendations) show "not available yet" placeholders with no numbers | Honest demo; no fake data can be mistaken for results |
+| The success test of Upload used the full raw file (not the 90-day sample) | Same data as ds_0001, so other screens keep the same numbers; the sample would have made the latest dataset only 90 days |
 | Final forecasting model is chosen after rolling-origin backtesting (7C) and LSTM (7B), by validation/backtest scores, never by the best single test score | One validation split is too noisy (LR 3.814 vs SARIMA 3.948 on validation, but SARIMA better on test) |
 | Upload accepts only .csv, validates fully, stores nothing when invalid, keeps only the base file name | Security and data quality |
 | Missing days in uploaded billing data are a validation ERROR (no auto-fill) | Forecasting needs a continuous daily series; silent interpolation would alter data |
