@@ -1,0 +1,185 @@
+:root {
+  --bg: #0b1220;
+  --panel: #111a2e;
+  --panel-2: #16213a;
+  --border: #243252;
+  --text: #e8eefb;
+  --muted: #9db0d0;
+  --accent: #5aa7ff;
+  --ok: #34d399;
+  --bad: #f87171;
+  --warn: #fbbf24;
+  color-scheme: dark;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  height: 100%;
+}
+
+/* ---------- sidebar ---------- */
+.sidebar {
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.brand {
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 4px 10px 18px;
+}
+
+.brand span {
+  color: var(--accent);
+}
+
+.nav-button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.nav-button:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.nav-button[aria-current="page"] {
+  background: var(--panel-2);
+  border-color: var(--border);
+  color: var(--text);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* ---------- top bar and content ---------- */
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar {
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 14px 24px;
+}
+
+.content {
+  flex: 1;
+  overflow: auto;
+  padding: 28px 24px;
+}
+
+.pill {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  padding: 4px 12px;
+}
+
+.pill.demo {
+  color: var(--warn);
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
+.pill.online {
+  color: var(--ok);
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
+.pill.offline,
+.pill.problem {
+  color: var(--bad);
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
+.pill.checking {
+  color: var(--muted);
+}
+
+/* ---------- cards ---------- */
+h1 {
+  font-size: 1.7rem;
+  margin: 0 0 6px;
+}
+
+.subtitle {
+  color: var(--muted);
+  margin: 0 0 22px;
+  max-width: 70ch;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  max-width: 720px;
+  padding: 20px 22px;
+}
+
+.card p {
+  margin: 0 0 10px;
+}
+
+.card .tag {
+  border-radius: 6px;
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 10px;
+  padding: 2px 10px;
+}
+
+.tag.ready {
+  background: rgba(90, 167, 255, 0.15);
+  color: var(--accent);
+}
+
+.tag.later {
+  background: rgba(251, 191, 36, 0.15);
+  color: var(--warn);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+code {
+  background: var(--panel-2);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
