@@ -1,7 +1,7 @@
 # TASK_TRACKER.md
 
 Project: AI-Powered Cloud Cost Optimization & Forecasting Platform (CSE/26/GROUP/02)
-Last updated: 19 December 2026 (after Step 6)
+Last updated: 20 December 2026 (after Step 7A)
 
 Status legend: DONE = built and verified by the user on their machine | IN PROGRESS | NOT STARTED.
 Only mark DONE when the user has run it and shown the output.
@@ -18,7 +18,7 @@ Only mark DONE when the user has run it and shown the output.
 | 5A | MongoDB Atlas connection and storage layer (+ `check_db.py`) | W2 | DONE | `pytest -q`: 119 passed; `check_db.py` against real Atlas: connected (server 8.0.40), saved/read back 360 rows, all matches True, 0 leftovers, DATABASE CHECK PASSED; pushed (3f7092f) |
 | 5B | Upload endpoint and cost summary | W2 | DONE | `pytest -q`: 153 passed; real upload returned 200 (ds_0001, 2,920 rows in Atlas); cost summary total 92064.02, avg 126.12, Compute Feb 2024 = 1701.08; invalid filter -> 422; README upload -> 422; pushed (7e3a87d, b664192) |
 | 6 | Seasonal-naive and Linear Regression, fair evaluation | W2 | DONE | `pytest -q`: 178 passed; `run_forecast_eval.py` matched reference: test MAE naive 6.893, LR numeric 6.657, LR one-hot 5.627 (18.4% better than naive); one-hot chosen on validation (3.814) |
-| 7A | ARIMA/SARIMA on the same one-day-ahead task | W3 | IN PROGRESS (code delivered, awaiting user run) | Assistant sandbox only: 194 tests pass; not yet verified by the user |
+| 7A | ARIMA/SARIMA on the same one-day-ahead task | W3 | DONE | `pytest -q`: 194 passed; `run_arima_eval.py` matched reference: test MAE sarima_011_011_7 5.127 (25.6% better than naive), LR 5.627, arima_212 10.246; sarima_011_011_7 chosen on validation (3.948); code pushed (cacb87a) |
 | 7B | LSTM (add TensorFlow), same test set | W3 | NOT STARTED | |
 | 7C | 7- and 30-day horizons, rolling-origin backtesting, final model choice | W3 | NOT STARTED | |
 | 7D | Wire `GET /forecast`, store forecast runs in MongoDB | W3 | NOT STARTED | |
@@ -27,6 +27,12 @@ Only mark DONE when the user has run it and shown the output.
 | 10 | React frontend (6 screens, review workflow) | W2-4 | NOT STARTED | |
 | 11 | Testing, Docker, GitHub Actions, deployment | W5 | NOT STARTED | |
 | 12 | Report updates, slides, viva rehearsal | W6 | NOT STARTED | |
+
+## Step 7A detail
+
+Delivered: `ml/forecasting/{arima,comparison}.py`, `scripts/run_arima_eval.py`, `ml/tests/test_arima.py` (16 tests); outputs `docs/figures/arima_test_predictions.png`, `model_mae_comparison.png`, `arima_results.md`.
+Verified (user's machine): 194 tests passed. Same test set (145 days, 2025-08-08 to 2025-12-30). VALIDATION MAE: seasonal_naive 5.293, linear_regression 3.814, arima_212 8.070, sarima_011_011_7 3.948, sarima_111_011_7 3.950, sarima_111_111_7 3.990, sarima_212_111_7 3.999. TEST MAE / RMSE / MAPE%: seasonal_naive 6.893 / 14.913 / 4.744; linear_regression 5.627 / 11.303 / 3.744; arima_212 10.246 / 14.778 / 7.255 (-48.6% vs naive); sarima_011_011_7 5.127 / 10.998 / 3.421 (+25.6%); sarima_111_011_7 5.166; sarima_111_111_7 5.192; sarima_212_111_7 5.279. Without the 3 spike days (142 days) MAE: sarima_011_011_7 3.954, LR 4.473, naive 5.728. AIC on train: sarima_011_011_7 3813.8 (lowest); all fits converged; arima_212 had 1 fit warning.
+Finding: the report's non-seasonal ARIMA(2,1,2) is the worst model under a fair evaluation; seasonal (7-day) SARIMA is best on test, while Linear Regression is best on validation (3.814 vs 3.948). One split cannot settle the final model; decide after LSTM (7B) and rolling-origin backtesting (7C). Figures not yet visually reviewed with the assistant.
 
 ## Step 6 detail
 
@@ -78,7 +84,7 @@ Verified results (user's machine, Windows, Python 3.12.0):
 
 | Item | Severity | Plan |
 |------|----------|------|
-| Confirm Step 3A/3B files are tracked in Git (`git log --oneline -5`, `git ls-files ml scripts`) | Low | User to run and share the output; commit Step 3B if not yet committed |
+| Commit `07662ef` has the template message "Step N: <what was built>" | Low | Harmless; not rewriting history. Git tracking of Steps 3A to 7A confirmed on 20 Dec 2026 |
 | Stray files in `E:\cloudcost-ai\` (parent of the repo): leftover `data_generator\` folder, `docs\`, `pytest.ini` | Low | Not part of the repo. Clean up after confirming nothing needed is in them; never commit them |
 | Course code mismatch CS793 (top sheet) vs PROJ-CS781 (report) | Medium (submission) | User to confirm with guide |
 | Report figures (MAE 6.107 etc., 7 flagged days) unverified and will change | Medium | Re-measure in Steps 6-8; do not quote old numbers |
@@ -106,6 +112,7 @@ Verified results (user's machine, Windows, Python 3.12.0):
 | Models: `fit(train with target)` / `predict(features without target)`; one-day-ahead task; choices on the validation slice, final refit on train, test scored once | Fair, leak-free evaluation (plan section 6.2) |
 | Linear Regression uses one-hot weekday/month (chosen on validation over numeric) | Weekday is not a straight line; validation MAE 3.814 vs 5.245 |
 | ARIMA predict() reconstructs earlier actuals from `lag_1` and refuses rows that do not directly follow the training period | Same information as the other models; prevents leakage |
+| ARIMA family model chosen on validation (sarima_011_011_7); the report's ARIMA(2,1,2) is kept only as a comparison | Seasonal variants win on validation and test; AIC differences among them are small |
 | Final forecasting model is chosen after rolling-origin backtesting (7C) and LSTM (7B), by validation/backtest scores, never by the best single test score | One validation split is too noisy (LR 3.814 vs SARIMA 3.948 on validation, but SARIMA better on test) |
 | Upload accepts only .csv, validates fully, stores nothing when invalid, keeps only the base file name | Security and data quality |
 | Missing days in uploaded billing data are a validation ERROR (no auto-fill) | Forecasting needs a continuous daily series; silent interpolation would alter data |

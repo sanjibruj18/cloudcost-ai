@@ -4,8 +4,8 @@
 **Group:** CSE/26/GROUP/02, Asansol Engineering College (Project No. CSE/26/PROJECT/31)
 **Team:** Shankadeep Dey (Leader, 108001241023), Sanjib Ruj (108001241021), Isha Dutta (108001241010), Shivani Kumari Shaw (108001241025)
 **Guide:** Pranabes Gangopadhyay
-**Handover version:** 8 (after Step 6: baseline and Linear Regression; Step 7A ARIMA/SARIMA built, awaiting user verification)
-**Last updated:** 19 December 2026
+**Handover version:** 9 (after Step 7A: ARIMA/SARIMA verified by the user; next is Step 7B, LSTM)
+**Last updated:** 20 December 2026
 
 > This document is the primary source of continuity. A new Claude conversation has NO access to earlier chats. Read all of it before doing anything. See also TASK_TRACKER.md.
 
@@ -127,9 +127,9 @@ Database design: collections `datasets` (dataset_id, filename, uploaded_at, row_
 Verified results (user's machine, real Atlas M0 cluster, database name `cloudcost`): `pytest -q` 119 passed (103 + 16 new); `python scripts/check_db.py` printed: connected (server version 8.0.40-patch-1d3ae863dea), indexes created, saved 360 rows / 90 days / 2024-01-01 to 2024-03-30, rows match True, cost total matches True, dates match True, 0 leftover check documents, `DATABASE CHECK PASSED.` The commit (3f7092f) was pushed; `.env` was not committed. The Atlas cluster, database user and IP access list exist and the `.env` file with MONGODB_URI exists on the user's machine only.
 Note: mongomock checks unique indexes very slowly for big inserts (about 8 s for 2,920 rows; real MongoDB is fast), so the full-size repository tests use a fake database without the unique index and the index/rollback tests use a 100-day dataset.
 
-### Step 7A: ARIMA / SARIMA on the same one-day-ahead task. BUILT, AWAITING USER VERIFICATION (assistant sandbox only)
+### Step 7A: ARIMA / SARIMA on the same one-day-ahead task. DONE (verified by the user)
 Created by the assistant: `ml/forecasting/arima.py` (`SarimaForecaster(order, seasonal_order, name)`: statsmodels SARIMAX fitted on the training target only; `predict(features)` appends the ACTUAL costs of earlier days (taken from the `lag_1` column) with `refit=False` and returns one-step-ahead predictions; it checks that the rows to predict directly follow the training period; fit warnings are captured in `fit_warnings`, not printed; `summary_row()` gives order, seasonal order, AIC, converged flag, warning count; `candidate_arima_models()` = arima_212 (the report's configuration), sarima_011_011_7, sarima_111_011_7, sarima_111_111_7, sarima_212_111_7), `ml/forecasting/comparison.py` (`write_comparison_markdown`), `scripts/run_arima_eval.py` (all models on one test set; writes `docs/figures/arima_test_predictions.png`, `model_mae_comparison.png`, `arima_results.md`), `ml/tests/test_arima.py` (16 tests incl. causality test: changing the actual cost of day k-1 changes predictions only from day k onward).
-Reference results from the assistant's sandbox (NOT yet verified by the user; compare with the user's output): VALIDATION MAE: seasonal_naive 5.293, linear_regression 3.814, arima_212 8.070, sarima_011_011_7 3.948, sarima_111_011_7 3.950, sarima_111_111_7 3.990, sarima_212_111_7 3.999. ARIMA family chosen on validation: sarima_011_011_7; best overall on validation: linear_regression. TEST MAE / RMSE / MAPE%: seasonal_naive 6.893 / 14.913 / 4.744; linear_regression 5.627 / 11.303 / 3.744; arima_212 10.246 / 14.778 / 7.255 (-48.6% vs baseline); sarima_011_011_7 5.127 / 10.998 / 3.421 (+25.6%); sarima_111_011_7 5.166; sarima_111_111_7 5.192; sarima_212_111_7 5.279 (RMSE may differ in the last digit across statsmodels versions). Final-fit AIC on train: arima_212 4347.8 (1 fit warning: non-invertible starting MA parameters), sarima_011_011_7 3813.8, sarima_111_011_7 3815.3, sarima_111_111_7 3816.9, sarima_212_111_7 3819.0. Without spike days (142 days) MAE: naive 5.728, LR 4.473, arima_212 9.317, sarima_011_011_7 3.954.
+Verified results (user's machine, 20 Dec 2026): `pytest -q` 194 passed in 21.36 s; `python scripts/run_arima_eval.py` printed exactly the numbers below (every figure of the earlier sandbox reference matched). VALIDATION MAE: seasonal_naive 5.293, linear_regression 3.814, arima_212 8.070, sarima_011_011_7 3.948, sarima_111_011_7 3.950, sarima_111_111_7 3.990, sarima_212_111_7 3.999. ARIMA family chosen on validation: sarima_011_011_7; best overall on validation: linear_regression. TEST MAE / RMSE / MAPE%: seasonal_naive 6.893 / 14.913 / 4.744; linear_regression 5.627 / 11.303 / 3.744; arima_212 10.246 / 14.778 / 7.255 (-48.6% vs baseline); sarima_011_011_7 5.127 / 10.998 / 3.421 (+25.6%); sarima_111_011_7 5.166; sarima_111_111_7 5.192; sarima_212_111_7 5.279 (RMSE may differ in the last digit across statsmodels versions). Final-fit AIC on train: arima_212 4347.8 (1 fit warning: non-invertible starting MA parameters), sarima_011_011_7 3813.8, sarima_111_011_7 3815.3, sarima_111_111_7 3816.9, sarima_212_111_7 3819.0. Without spike days (142 days) MAE: naive 5.728, LR 4.473, arima_212 9.317, sarima_011_011_7 3.954. TEST RMSE: seasonal_naive 14.913, linear_regression 11.303, arima_212 14.778, sarima_011_011_7 10.998, sarima_111_011_7 11.036, sarima_111_111_7 11.040, sarima_212_111_7 11.075. TEST MAPE%: sarima_011_011_7 3.421, sarima_111_011_7 3.452, sarima_111_111_7 3.471, sarima_212_111_7 3.523, arima_212 7.255. All five final fits converged; only arima_212 had a fit warning (1). Files written: `docs/figures/arima_test_predictions.png`, `model_mae_comparison.png`, `arima_results.md`. The code was committed and pushed as `cacb87a`. The user has not yet described the PNG figures, so they are not visually inspected by the assistant.
 Findings: the report's non-seasonal ARIMA(2,1,2) is the worst model even under a fair evaluation because it has no weekly seasonality; the seasonal variants (7-day season) are the best models on test. Linear Regression is best on validation but SARIMA is better on test; the validation gap is small (3.814 vs 3.948), so ONE split cannot settle the final choice. DECISION: the final model is chosen after rolling-origin backtesting (Step 7C) and the LSTM result (7B), using validation/backtest scores only, never by picking the best test score. Remaining 7B (LSTM), 7C (7- and 30-day horizons + rolling-origin backtesting), 7D (wire `GET /forecast` and store forecast runs in MongoDB).
 
 ## B. Current project status
@@ -138,14 +138,14 @@ Findings: the report's non-seasonal ARIMA(2,1,2) is the worst model even under a
 |---|---|
 | Environment, repo, skeleton | Working |
 | Data generator | Working; verified by user |
-| Tests | 178 passed on the user's machine (18 generator + 41 preprocessing + 7 analysis + 16 repository + 71 API/upload/cost + 25 forecasting) |
+| Tests | 194 passed on the user's machine (18 generator + 41 preprocessing + 7 analysis + 16 repository + 71 API/upload/cost + 25 forecasting + 16 ARIMA) |
 | Preprocessing library (Step 3A) | Working; verified by user |
 | Exploratory analysis (Step 3B) | Working; verified by user |
 | FastAPI skeleton and API contract (Step 4) | Working; verified by user |
 | MongoDB connection and storage layer (Step 5A) | Working; verified by user on real Atlas |
 | Upload endpoint and cost summary (Step 5B) | Working; verified by user on real Atlas |
 | Forecasting baseline and Linear Regression (Step 6) | Working; verified by user |
-| ARIMA / SARIMA (Step 7A) | Code written and tested by the assistant only (194 tests pass in sandbox); NOT yet run by the user |
+| ARIMA / SARIMA (Step 7A) | Working; verified by user (194 tests pass; evaluation output matches the reference) |
 | LSTM, multi-horizon backtesting, `/forecast` endpoint (Steps 7B-7D) | Not started |
 | Models, anomaly detection, recommendations | Not started |
 | Backend (FastAPI), MongoDB, frontend | Not started |
@@ -161,7 +161,7 @@ Findings: the report's non-seasonal ARIMA(2,1,2) is the worst model even under a
 
 
 **Verified in Step 3A (user's machine):** `pytest -v` 59 passed; `python scripts/preview_preprocessing.py` printed: valid file, 2920 rows, 730 days, services Compute/Database/Networking/Storage, 730 daily totals, by-service table (730, 4), 10 days with an injected spike, 723 usable days (2024-01-08 to 2025-12-30), split train 578 (2024-01-08 to 2025-08-07), fit 491 (to 2025-05-12), validation 87 (2025-05-13 to 2025-08-07), test 145 (2025-08-08 to 2025-12-30). First feature row: cost 111.12, lag_1 96.12, lag_7 119.17, rolling_7 112.115714.
-**Git:** commit `ddd9014` (Step 2) and `d679c42` (pandas warning fix) are pushed to `origin/main` (GitHub user sanjibruj18, repo `cloudcost-ai`). The Step 3A source files were committed in an earlier commit (`35a3bb2` is the previous remote head); its exact contents were not shown to the assistant, so confirm with `git ls-files ml scripts *.md`.
+**Git:** commit `ddd9014` (Step 2) and `d679c42` (pandas warning fix) are pushed to `origin/main` (GitHub user sanjibruj18, repo `cloudcost-ai`). The Step 3A source files were committed in an earlier commit (`35a3bb2` is the previous remote head); its exact contents were not shown to the assistant. UPDATE 20 Dec 2026: `git ls-files ml scripts` shows all Step 3A, 3B, 6 and 7A files tracked; `git log` shows `d29da03` (3B), `a8d4636` (Step 6) and `cacb87a` (Step 7A); HEAD equals origin/main and `git status --short` was clean. Commit `07662ef` carries a leftover template message ("Step N: <what was built>"); harmless, not rewritten.
 
 **Known issues / limitations**
 - Pandas deprecation warnings: FIXED in Step 3A (user confirmed `59 passed`, no warnings).
@@ -188,7 +188,7 @@ cloudcost-ai/
 ├── ml/
 │   ├── preprocessing/{validation,aggregation,features,split}.py   (Step 3A, done)
 │   ├── analysis/{stats,plots,eda}.py            (Step 3B, done)
-│   ├── forecasting/{metrics,models,evaluate,reporting}.py (Step 6, done); {arima,comparison}.py (7A, awaiting verification)
+│   ├── forecasting/{metrics,models,evaluate,reporting}.py (Step 6, done); {arima,comparison}.py (7A, done)
 │   ├── anomaly/, recommendations/   (empty packages so far)
 │   └── tests/{test_preprocessing.py, test_analysis.py, test_forecasting.py (Step 6), test_arima.py (7A)}
 ├── data_generator/{__init__,config,generate_billing,generate_resources,generate_all}.py
@@ -214,16 +214,16 @@ cloudcost-ai/
 ```
 python scripts/check_env.py
 python -m data_generator.generate_all     # regenerates all CSVs
-pytest -v                                 # 178 tests verified (194 once Step 7A is verified)
+pytest -v                                 # 194 tests verified
 python scripts/run_forecast_eval.py       # Step 6: baseline vs Linear Regression (verified)
-python scripts/run_arima_eval.py          # Step 7A: all models incl. ARIMA/SARIMA on one test set
+python scripts/run_arima_eval.py          # Step 7A: all models incl. ARIMA/SARIMA on one test set (verified)
 python scripts/check_db.py                # tests the real Atlas connection (needs .env); verified
 python scripts/preview_preprocessing.py   # runs load -> aggregate -> features -> split
 python scripts/run_eda.py                 # figures + docs/figures/eda_summary.md
 uvicorn backend.app.main:app --reload --port 8000   # Step 4 API; docs at http://localhost:8000/docs
 ```
 
-**Planned (NOT implemented):** endpoints POST /datasets/upload, GET /cost/summary, GET /forecast, GET /anomalies, GET /recommendations, POST /recommendations/{id}/review; MongoDB collections datasets, billing_records, resources, forecast_runs, anomaly_events, recommendations, reviews; each forecast run stores training/test periods, settings, feature version and metrics. Models are trained offline and results saved; the dashboard reads saved results.
+**Built (Step 5B):** POST /datasets/upload, GET /cost/summary. **Planned (NOT implemented):** endpoints GET /forecast, GET /anomalies, GET /recommendations, POST /recommendations/{id}/review; MongoDB collections (datasets and billing_records already exist; still to create:) resources, forecast_runs, anomaly_events, recommendations, reviews; each forecast run stores training/test periods, settings, feature version and metrics. Models are trained offline and results saved; the dashboard reads saved results.
 
 **Architecture:**
 ```
@@ -245,7 +245,7 @@ React (localhost:5173) <-- JSON/HTTP --> FastAPI (localhost:8000) <--> MongoDB A
 5A. MongoDB Atlas connection and storage layer: **DONE**
 5B. Upload endpoint (`POST /datasets/upload`) and `GET /cost/summary`: **DONE**
 6. Seasonal-naive and Linear Regression with fair evaluation: **DONE**
-7A. ARIMA/SARIMA, same test set and one-day-ahead task: **BUILT, AWAITING USER VERIFICATION**
+7A. ARIMA/SARIMA, same test set and one-day-ahead task: **DONE**
 7B. LSTM (add TensorFlow), same test set: NOT STARTED
 7C. 7- and 30-day horizons with rolling-origin backtesting; final model choice: NOT STARTED
 7D. Wire `GET /forecast` and store forecast runs in MongoDB: NOT STARTED
@@ -260,10 +260,14 @@ Dependencies/risks: schema drift (guard with `docs/data_schema.md` and tests); l
 
 ## E. Exact next step
 
-**Step 7A: ARIMA / SARIMA. The assistant has written and tested it (sandbox: 194 tests pass; results nearly identical on two statsmodels versions); the user has NOT yet run it.**
-User actions: create `ml/forecasting/arima.py`, `ml/forecasting/comparison.py`, `scripts/run_arima_eval.py`, `ml/tests/test_arima.py`; run `pytest -q` (expect 194 passed) and `python scripts/run_arima_eval.py` (compare with the reference numbers in section B); look at `docs/figures/arima_test_predictions.png`; commit and push. Then record the user's real results here and in TASK_TRACKER.md.
-
-**After 7A: Step 7B**: LSTM. Install TensorFlow (large download; Python 3.11/3.12 required; check the installed version works first), window of 14 or 28 days, scaling fitted on training data only, early stopping on the validation slice, fixed seed; same one-day-ahead protocol and the same test set; report honestly even if it is worse than Linear Regression/SARIMA (the plan says choose the final model from the results, even if it is not LSTM). Prerequisite: 7A confirmed.
+**Step 7B: LSTM.** Prerequisite (Step 7A verified) is met.
+Plan, to be confirmed with the user before coding:
+1. Install TensorFlow (large download; Python 3.12 is the user's version, so first check that the installed TensorFlow imports and runs a tiny model). Add it to `requirements.txt` only after it works; the project rule is that TensorFlow enters only in this step.
+2. Build `ml/forecasting/lstm.py`: a window of 14 or 28 past days, scaling fitted on training data only, early stopping on the validation slice, fixed random seed, same `fit(train_with_target)` / `predict(features_without_target)` interface and the same one-day-ahead protocol (the predictor may use earlier ACTUAL costs, never the day being predicted).
+3. Tests (`ml/tests/test_lstm.py`) including a causality test like the one for SARIMA, then `scripts/run_lstm_eval.py` scoring it on the same 145-day test set next to the other models.
+4. Report honestly even if the LSTM is worse than Linear Regression or SARIMA; the plan says to choose the final model from the results.
+Open points for the user: window length (14 or 28), and a quick look at `docs/figures/arima_test_predictions.png` (not yet described to the assistant).
+After 7B: Step 7C (7- and 30-day horizons, rolling-origin backtesting, final model choice), then 7D (wire `GET /forecast`, store forecast runs in MongoDB).
 
 ---
 
@@ -272,3 +276,7 @@ User actions: create `ml/forecasting/arima.py`, `ml/forecasting/comparison.py`, 
 Attach `PROJECT_HANDOVER.md` and `TASK_TRACKER.md` (ideally also the three original PDFs) and paste:
 
 > I am continuing a final-year CSE project (AI-Powered Cloud Cost Optimization & Forecasting Platform) from a previous conversation you cannot see. The attached PROJECT_HANDOVER.md is the single source of truth (with TASK_TRACKER.md for status): read both fully, including the working rules in section 0. I use Windows PowerShell and my project root is E:\cloudcost-ai\cloudcost-ai. Do not assume anything not written there, and do not claim anything is implemented or tested unless the document says I verified it. Follow the roadmap in section D, give me one beginner-friendly step at a time, and start with the "Exact next step" in section E. After each step, show the progress summary and update both files before asking me to proceed.
+
+```
+I am continuing the final-year CSE project "AI-Powered Cloud Cost Optimization & Forecasting Platform" (CSE/26/GROUP/02) from a previous conversation you cannot see. Repo: https://github.com/sanjibruj18/cloudcost-ai . I attached PROJECT_HANDOVER.md and TASK_TRACKER.md; they are the single source of truth. Read both fully, including section 0. Do not add features or change scope without asking. My setup: Windows PowerShell, Python 3.12, project root E:\cloudcost-ai\cloudcost-ai. Guide me like a beginner, one step at a time, with exact paths, complete code, commands, tests and expected output; wait for my output. Never claim anything is implemented or tested unless I showed the output. Never ask for passwords or connection strings. Before writing code: (1) summarise the state (verified vs unverified), (2) give commands to check my copy matches, (3) state the Exact next step from section E. Then wait.
+```
