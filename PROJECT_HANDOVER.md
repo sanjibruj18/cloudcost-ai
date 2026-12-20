@@ -4,7 +4,7 @@
 **Group:** CSE/26/GROUP/02, Asansol Engineering College (Project No. CSE/26/PROJECT/31)
 **Team:** Shankadeep Dey (Leader, 108001241023), Sanjib Ruj (108001241021), Isha Dutta (108001241010), Shivani Kumari Shaw (108001241025)
 **Guide:** Pranabes Gangopadhyay
-**Handover version:** 7 (after Step 5B: upload endpoint and cost summary; Step 6 built, awaiting user verification)
+**Handover version:** 8 (after Step 6: baseline and Linear Regression; Step 7A ARIMA/SARIMA built, awaiting user verification)
 **Last updated:** 19 December 2026
 
 > This document is the primary source of continuity. A new Claude conversation has NO access to earlier chats. Read all of it before doing anything. See also TASK_TRACKER.md.
@@ -110,6 +110,11 @@ Created: `backend/app/core/config.py` (`Settings` from environment/.env: app_nam
 Verified results (user's machine): `pytest -q` 103 passed; `export_openapi.py` wrote `docs\openapi.json` and 9 mock files; uvicorn started on port 8000; `GET /health` returned status ok / app CloudCost API / version 0.1.0 / environment development; `GET /forecast?horizon=7` returned 501; `GET /forecast?horizon=5` returned 422; `/docs` and `/openapi.json` returned 200.
 Contract summary (v0.1; additive changes only): GET /health; POST /datasets/upload (Step 5B); GET /cost/summary (Step 5B); GET /forecast `model` in {seasonal_naive, linear_regression, arima, lstm}, `horizon` in {1, 7, 30}; GET /anomalies `method` in {rolling_mean_3sd, median_mad}, optional `service`; GET /recommendations optional `status`; POST /recommendations/{id}/review body {reviewer, decision in {accepted, rejected, deferred}, notes}. Review statuses: pending, accepted, rejected, deferred. Every data endpoint takes an optional `dataset_id` (default: latest uploaded dataset). Open questions are listed at the end of `docs/api_contract.md` (resource inventory upload, dataset listing endpoint, anomaly review status).
 
+### Step 6: Seasonal-naive and Linear Regression with a fair evaluation. DONE (verified by the user)
+Created: `ml/forecasting/metrics.py` (mae, rmse, mape -> None if any actual is 0, wape -> None if actuals sum to 0, `compute_metrics`), `ml/forecasting/models.py` (`SeasonalNaive` = lag_7; `LinearRegressionForecaster(calendar_encoding="numeric"|"onehot")` on the six plan features, one-hot = weekday indicators with Monday as reference + month indicators with January as reference; `candidate_models()`; all models: `fit(train_with_target)`, `predict(features_without_target)`), `ml/forecasting/evaluate.py` (`evaluate_models(features, models, split=None)`: fit on `fit` -> validation metrics; refit on `train` -> test metrics scored once; `EvaluationResult.metrics_table/improvement_vs/best_on_validation`), `ml/forecasting/reporting.py` (figures, `metrics_excluding_dates`, `write_results_markdown`), `scripts/run_forecast_eval.py`, `ml/tests/test_forecasting.py` (25 tests; includes protocol tests with a spy model: models are fitted on 491 then 578 rows, never receive the target column when predicting, and learn only from data before the period they predict).
+Verified results (user's machine): `pytest -q` 178 passed. Split: fit 491, validation 87 (2025-05-13 to 2025-08-07), train 578, test 145 (2025-08-08 to 2025-12-30). VALIDATION MAE / RMSE: seasonal_naive 5.293 / 10.465; linear_regression_numeric 5.245 / 8.757; linear_regression_onehot 3.814 / 7.957 (one-hot chosen on validation). TEST MAE / RMSE / MAPE% / WAPE%: seasonal_naive 6.893 / 14.913 / 4.744 / 4.889; linear_regression_numeric 6.657 / 12.097 / 4.518 / 4.722; linear_regression_onehot 5.627 / 11.303 / 3.744 / 3.991. Test MAE improvement over the baseline: numeric 3.4%, one-hot 18.4%. Without the 3 injected-spike days in the test period (142 days) MAE: 5.728 / 5.570 / 4.473. Outputs in `docs/figures/`: `forecast_test_predictions.png`, `forecast_mae_comparison.png`, `forecast_results.md`.
+Findings for the report: the numeric weekday/month encoding barely helps because weekday is not a straight line; the seasonal-naive forecast repeats each spike one week later (echo), doubling its error; injected spikes hurt every model and are the job of anomaly detection. The old report's figures (MAE 7.674 / 6.107 / 15.863) do NOT reproduce on the regenerated data and must not be quoted. Results are for synthetic data only.
+
 ### Step 5B: Upload endpoint and cost summary. DONE (verified by the user against real Atlas)
 Created: `backend/app/api/deps.py` (`get_db`: connects on first use, creates indexes, HTTP 503 if MONGODB_URI is missing; connection errors become 503 via the handler in main.py), `backend/app/services/cost.py` (`build_cost_summary`, `InvalidRequest`), `backend/tests/test_upload_and_cost.py`. Modified: `backend/app/api/routes.py` (real `POST /datasets/upload` and `GET /cost/summary`; forecast, anomalies, recommendations and review still return 501), `backend/app/main.py` (lifespan closes the Mongo client; `PyMongoError` -> 503 "The database is unavailable or returned an error"), `backend/app/schemas/contract.py` (new `AvailableFilters`; optional `available_filters` on `CostSummaryResponse`), `backend/tests/test_api.py` (those two endpoints are no longer 501; `get_db` is overridden with an in-memory fake), `docs/api_contract.md` (section "Behaviour of the built endpoints"), `docs/openapi.json`, `docs/mock/cost_summary.json`.
 Behaviour: upload accepts only `.csv` (else 422 body {detail, errors, warnings}), limit MAX_UPLOAD_MB (413), validates with `ml.preprocessing.validation.load_billing` (422 with reasons, nothing stored), keeps only the base file name, returns 200 with dataset_id (ds_0001...), row_count, n_days, date range, services, dataset_type, warnings, validation_status. Cost summary: period clamped to the dataset; `n_days` = CALENDAR days in the period; `daily_costs` has one entry per calendar day (0.0 where nothing matched); `daily_average_usd = total / n_days`; breakdown sorted by cost; region/environment/service must exist in the dataset (422 lists the allowed values); no dataset -> 404; money rounded to 2 decimals. Dependency note: FastAPI resolves `get_db` before validating the request, so a missing database gives 503 even for an invalid request.
@@ -122,19 +127,26 @@ Database design: collections `datasets` (dataset_id, filename, uploaded_at, row_
 Verified results (user's machine, real Atlas M0 cluster, database name `cloudcost`): `pytest -q` 119 passed (103 + 16 new); `python scripts/check_db.py` printed: connected (server version 8.0.40-patch-1d3ae863dea), indexes created, saved 360 rows / 90 days / 2024-01-01 to 2024-03-30, rows match True, cost total matches True, dates match True, 0 leftover check documents, `DATABASE CHECK PASSED.` The commit (3f7092f) was pushed; `.env` was not committed. The Atlas cluster, database user and IP access list exist and the `.env` file with MONGODB_URI exists on the user's machine only.
 Note: mongomock checks unique indexes very slowly for big inserts (about 8 s for 2,920 rows; real MongoDB is fast), so the full-size repository tests use a fake database without the unique index and the index/rollback tests use a 100-day dataset.
 
+### Step 7A: ARIMA / SARIMA on the same one-day-ahead task. BUILT, AWAITING USER VERIFICATION (assistant sandbox only)
+Created by the assistant: `ml/forecasting/arima.py` (`SarimaForecaster(order, seasonal_order, name)`: statsmodels SARIMAX fitted on the training target only; `predict(features)` appends the ACTUAL costs of earlier days (taken from the `lag_1` column) with `refit=False` and returns one-step-ahead predictions; it checks that the rows to predict directly follow the training period; fit warnings are captured in `fit_warnings`, not printed; `summary_row()` gives order, seasonal order, AIC, converged flag, warning count; `candidate_arima_models()` = arima_212 (the report's configuration), sarima_011_011_7, sarima_111_011_7, sarima_111_111_7, sarima_212_111_7), `ml/forecasting/comparison.py` (`write_comparison_markdown`), `scripts/run_arima_eval.py` (all models on one test set; writes `docs/figures/arima_test_predictions.png`, `model_mae_comparison.png`, `arima_results.md`), `ml/tests/test_arima.py` (16 tests incl. causality test: changing the actual cost of day k-1 changes predictions only from day k onward).
+Reference results from the assistant's sandbox (NOT yet verified by the user; compare with the user's output): VALIDATION MAE: seasonal_naive 5.293, linear_regression 3.814, arima_212 8.070, sarima_011_011_7 3.948, sarima_111_011_7 3.950, sarima_111_111_7 3.990, sarima_212_111_7 3.999. ARIMA family chosen on validation: sarima_011_011_7; best overall on validation: linear_regression. TEST MAE / RMSE / MAPE%: seasonal_naive 6.893 / 14.913 / 4.744; linear_regression 5.627 / 11.303 / 3.744; arima_212 10.246 / 14.778 / 7.255 (-48.6% vs baseline); sarima_011_011_7 5.127 / 10.998 / 3.421 (+25.6%); sarima_111_011_7 5.166; sarima_111_111_7 5.192; sarima_212_111_7 5.279 (RMSE may differ in the last digit across statsmodels versions). Final-fit AIC on train: arima_212 4347.8 (1 fit warning: non-invertible starting MA parameters), sarima_011_011_7 3813.8, sarima_111_011_7 3815.3, sarima_111_111_7 3816.9, sarima_212_111_7 3819.0. Without spike days (142 days) MAE: naive 5.728, LR 4.473, arima_212 9.317, sarima_011_011_7 3.954.
+Findings: the report's non-seasonal ARIMA(2,1,2) is the worst model even under a fair evaluation because it has no weekly seasonality; the seasonal variants (7-day season) are the best models on test. Linear Regression is best on validation but SARIMA is better on test; the validation gap is small (3.814 vs 3.948), so ONE split cannot settle the final choice. DECISION: the final model is chosen after rolling-origin backtesting (Step 7C) and the LSTM result (7B), using validation/backtest scores only, never by picking the best test score. Remaining 7B (LSTM), 7C (7- and 30-day horizons + rolling-origin backtesting), 7D (wire `GET /forecast` and store forecast runs in MongoDB).
+
 ## B. Current project status
 
 | Item | State |
 |---|---|
 | Environment, repo, skeleton | Working |
 | Data generator | Working; verified by user |
-| Tests | 153 passed on the user's machine (18 generator + 41 preprocessing + 7 analysis + 16 repository + 71 API/upload/cost) |
+| Tests | 178 passed on the user's machine (18 generator + 41 preprocessing + 7 analysis + 16 repository + 71 API/upload/cost + 25 forecasting) |
 | Preprocessing library (Step 3A) | Working; verified by user |
 | Exploratory analysis (Step 3B) | Working; verified by user |
 | FastAPI skeleton and API contract (Step 4) | Working; verified by user |
 | MongoDB connection and storage layer (Step 5A) | Working; verified by user on real Atlas |
 | Upload endpoint and cost summary (Step 5B) | Working; verified by user on real Atlas |
-| Forecasting baseline and Linear Regression (Step 6) | Code written and tested by the assistant only; NOT yet run by the user |
+| Forecasting baseline and Linear Regression (Step 6) | Working; verified by user |
+| ARIMA / SARIMA (Step 7A) | Code written and tested by the assistant only (194 tests pass in sandbox); NOT yet run by the user |
+| LSTM, multi-horizon backtesting, `/forecast` endpoint (Steps 7B-7D) | Not started |
 | Models, anomaly detection, recommendations | Not started |
 | Backend (FastAPI), MongoDB, frontend | Not started |
 | Docker, CI, deployment | Not started |
@@ -176,8 +188,9 @@ cloudcost-ai/
 ├── ml/
 │   ├── preprocessing/{validation,aggregation,features,split}.py   (Step 3A, done)
 │   ├── analysis/{stats,plots,eda}.py            (Step 3B, done)
-│   ├── forecasting/, anomaly/, recommendations/   (empty packages so far)
-│   └── tests/{test_preprocessing.py, test_analysis.py (3B)}
+│   ├── forecasting/{metrics,models,evaluate,reporting}.py (Step 6, done); {arima,comparison}.py (7A, awaiting verification)
+│   ├── anomaly/, recommendations/   (empty packages so far)
+│   └── tests/{test_preprocessing.py, test_analysis.py, test_forecasting.py (Step 6), test_arima.py (7A)}
 ├── data_generator/{__init__,config,generate_billing,generate_resources,generate_all}.py
 │   └── tests/{__init__,test_generator}.py
 ├── data/{raw,processed,sample}   (raw/processed contents gitignored; sample committed)
@@ -201,7 +214,9 @@ cloudcost-ai/
 ```
 python scripts/check_env.py
 python -m data_generator.generate_all     # regenerates all CSVs
-pytest -v                                 # 153 tests verified (Step 6 adds more)
+pytest -v                                 # 178 tests verified (194 once Step 7A is verified)
+python scripts/run_forecast_eval.py       # Step 6: baseline vs Linear Regression (verified)
+python scripts/run_arima_eval.py          # Step 7A: all models incl. ARIMA/SARIMA on one test set
 python scripts/check_db.py                # tests the real Atlas connection (needs .env); verified
 python scripts/preview_preprocessing.py   # runs load -> aggregate -> features -> split
 python scripts/run_eda.py                 # figures + docs/figures/eda_summary.md
@@ -229,8 +244,11 @@ React (localhost:5173) <-- JSON/HTTP --> FastAPI (localhost:8000) <--> MongoDB A
 4. FastAPI skeleton, health check, API contract in `docs/`: **DONE**
 5A. MongoDB Atlas connection and storage layer: **DONE**
 5B. Upload endpoint (`POST /datasets/upload`) and `GET /cost/summary`: **DONE**
-6. Seasonal-naive and Linear Regression with fair evaluation: **BUILT, AWAITING USER VERIFICATION**
-7. ARIMA/SARIMA then LSTM (add TensorFlow), same test set; 7 and 30-day horizons with rolling-origin backtesting
+6. Seasonal-naive and Linear Regression with fair evaluation: **DONE**
+7A. ARIMA/SARIMA, same test set and one-day-ahead task: **BUILT, AWAITING USER VERIFICATION**
+7B. LSTM (add TensorFlow), same test set: NOT STARTED
+7C. 7- and 30-day horizons with rolling-origin backtesting; final model choice: NOT STARTED
+7D. Wire `GET /forecast` and store forecast runs in MongoDB: NOT STARTED
 8. Anomaly detection (28-day rule, MAD, per-service) with precision and recall
 9. Resource recommendation engine
 10. React frontend, screens, review workflow
@@ -242,15 +260,10 @@ Dependencies/risks: schema drift (guard with `docs/data_schema.md` and tests); l
 
 ## E. Exact next step
 
-**Step 6: seasonal-naive and Linear Regression forecasting with a fair evaluation. The assistant has written and tested it (sandbox: 178 tests pass, identical results on two numpy/pandas/scikit-learn stacks); the user has NOT yet run it.**
-Files: `ml/forecasting/metrics.py` (mae, rmse, mape -> None if any actual is 0, wape, compute_metrics), `ml/forecasting/models.py` (`SeasonalNaive` predicts lag_7; `LinearRegressionForecaster(calendar_encoding="numeric"|"onehot")` on the six features, one-hot = weekday indicators (Monday reference) + month indicators (January reference); `candidate_models()`), `ml/forecasting/evaluate.py` (`evaluate_models(features, models)`: fit on `fit` -> validation metrics; refit on `train` -> test metrics scored once; predict() receives features WITHOUT the target column; `EvaluationResult.metrics_table/improvement_vs/best_on_validation`), `ml/forecasting/reporting.py` (figures, `metrics_excluding_dates`, markdown writer), `scripts/run_forecast_eval.py` (writes `docs/figures/forecast_test_predictions.png`, `forecast_mae_comparison.png`, `forecast_results.md`), `ml/tests/test_forecasting.py` (25 tests).
-Reference results from the assistant's sandbox (NOT yet verified by the user; compare with the user's output): validation MAE seasonal_naive 5.293, linear_regression_numeric 5.245, linear_regression_onehot 3.814 (one-hot chosen on validation); TEST (145 days, 2025-08-08 to 2025-12-30): seasonal_naive MAE 6.893 / RMSE 14.913 / MAPE 4.744% / WAPE 4.889%; linear_regression_numeric 6.657 / 12.097 / 4.518% / 4.722%; linear_regression_onehot 5.627 / 11.303 / 3.744% / 3.991%; MAE improvement over the baseline 3.4% (numeric) and 18.4% (one-hot). Without the 3 injected-spike days in the test period (142 days): MAE 5.728 / 5.570 / 4.473. Observation: after each spike the seasonal-naive forecast repeats the spike one week later (echo), which inflates its error; Linear Regression does not. The old report's numbers (MAE 7.674 / 6.107, etc.) do NOT reproduce on the regenerated data and must not be quoted.
-Run: `python scripts/run_forecast_eval.py`, `pytest -q` (expect 178 passed).
-After the user confirms, record the user's real results here and in TASK_TRACKER.md.
+**Step 7A: ARIMA / SARIMA. The assistant has written and tested it (sandbox: 194 tests pass; results nearly identical on two statsmodels versions); the user has NOT yet run it.**
+User actions: create `ml/forecasting/arima.py`, `ml/forecasting/comparison.py`, `scripts/run_arima_eval.py`, `ml/tests/test_arima.py`; run `pytest -q` (expect 194 passed) and `python scripts/run_arima_eval.py` (compare with the reference numbers in section B); look at `docs/figures/arima_test_predictions.png`; commit and push. Then record the user's real results here and in TASK_TRACKER.md.
 
-Plan for the fair evaluation (from the Development Plan, section 6.2): same one-step-ahead task for every model; models are fitted on the `fit` part and scored on the `validation` slice (for choices); the chosen setup is refitted on all of `train` and scored ONCE on the untouched `test` set (2025-08-08 to 2025-12-30, 145 days); report MAE, RMSE, MAPE (and WAPE when actuals contain zeros); predictions receive features only, never the target of the day being predicted. The report's old numbers (MAE 7.674 / 6.107 / 15.863 etc.) are NOT to be quoted; only our own results.
-
-**After Step 6: Step 7**: ARIMA/SARIMA then LSTM (add TensorFlow), scored on the same test set and the same one-step-ahead task; 7- and 30-day horizons with rolling-origin backtesting; then wire `GET /forecast` (replace the 501 stub) and store forecast runs in MongoDB. Prerequisite: Step 6 confirmed.
+**After 7A: Step 7B**: LSTM. Install TensorFlow (large download; Python 3.11/3.12 required; check the installed version works first), window of 14 or 28 days, scaling fitted on training data only, early stopping on the validation slice, fixed seed; same one-day-ahead protocol and the same test set; report honestly even if it is worse than Linear Regression/SARIMA (the plan says choose the final model from the results, even if it is not LSTM). Prerequisite: 7A confirmed.
 
 ---
 

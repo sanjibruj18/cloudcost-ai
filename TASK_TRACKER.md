@@ -1,7 +1,7 @@
 # TASK_TRACKER.md
 
 Project: AI-Powered Cloud Cost Optimization & Forecasting Platform (CSE/26/GROUP/02)
-Last updated: 19 December 2026 (after Step 5B)
+Last updated: 19 December 2026 (after Step 6)
 
 Status legend: DONE = built and verified by the user on their machine | IN PROGRESS | NOT STARTED.
 Only mark DONE when the user has run it and shown the output.
@@ -17,13 +17,21 @@ Only mark DONE when the user has run it and shown the output.
 | 4 | FastAPI skeleton, health check, API contract in `docs/` | W1-2 | DONE | `pytest -q`: 103 passed; server ran on port 8000; /health ok; /forecast horizon=7 -> 501, horizon=5 -> 422; /docs 200; openapi.json and 9 mock files exported |
 | 5A | MongoDB Atlas connection and storage layer (+ `check_db.py`) | W2 | DONE | `pytest -q`: 119 passed; `check_db.py` against real Atlas: connected (server 8.0.40), saved/read back 360 rows, all matches True, 0 leftovers, DATABASE CHECK PASSED; pushed (3f7092f) |
 | 5B | Upload endpoint and cost summary | W2 | DONE | `pytest -q`: 153 passed; real upload returned 200 (ds_0001, 2,920 rows in Atlas); cost summary total 92064.02, avg 126.12, Compute Feb 2024 = 1701.08; invalid filter -> 422; README upload -> 422; pushed (7e3a87d, b664192) |
-| 6 | Seasonal-naive and Linear Regression, fair evaluation | W2 | IN PROGRESS (code delivered, awaiting user run) | Assistant sandbox only: 178 tests pass; results identical on two library stacks; not yet verified by the user |
-| 7 | ARIMA/SARIMA and LSTM (add TensorFlow), same test set, 7/30-day horizons | W3 | NOT STARTED | |
+| 6 | Seasonal-naive and Linear Regression, fair evaluation | W2 | DONE | `pytest -q`: 178 passed; `run_forecast_eval.py` matched reference: test MAE naive 6.893, LR numeric 6.657, LR one-hot 5.627 (18.4% better than naive); one-hot chosen on validation (3.814) |
+| 7A | ARIMA/SARIMA on the same one-day-ahead task | W3 | IN PROGRESS (code delivered, awaiting user run) | Assistant sandbox only: 194 tests pass; not yet verified by the user |
+| 7B | LSTM (add TensorFlow), same test set | W3 | NOT STARTED | |
+| 7C | 7- and 30-day horizons, rolling-origin backtesting, final model choice | W3 | NOT STARTED | |
+| 7D | Wire `GET /forecast`, store forecast runs in MongoDB | W3 | NOT STARTED | |
 | 8 | Anomaly detection (28-day rule, MAD, per-service, precision/recall) | W3 | NOT STARTED | |
 | 9 | Resource recommendation engine | W4 | NOT STARTED | |
 | 10 | React frontend (6 screens, review workflow) | W2-4 | NOT STARTED | |
 | 11 | Testing, Docker, GitHub Actions, deployment | W5 | NOT STARTED | |
 | 12 | Report updates, slides, viva rehearsal | W6 | NOT STARTED | |
+
+## Step 6 detail
+
+Delivered: `ml/forecasting/{metrics,models,evaluate,reporting}.py`, `scripts/run_forecast_eval.py`, `ml/tests/test_forecasting.py` (25 tests); outputs `docs/figures/forecast_*.png` and `forecast_results.md`.
+Verified (user's machine): 178 tests passed. Test set 2025-08-08 to 2025-12-30 (145 days): seasonal-naive MAE 6.893, Linear Regression (numeric calendar) 6.657, Linear Regression (one-hot calendar, chosen on validation) 5.627; RMSE 14.913 / 12.097 / 11.303; MAPE 4.744 / 4.518 / 3.744 %. Old report figures are not reproducible and are not to be quoted.
 
 ## Step 5B detail
 
@@ -95,6 +103,10 @@ Verified results (user's machine, Windows, Python 3.12.0):
 | The connection string lives only in the git-ignored `.env`; `check_db.py` never prints it | Security |
 | `check_db.py` uses temporary id `ds_dbcheck` and deletes it afterwards | Does not consume real dataset ids or leave data behind |
 | Cost summary `n_days` counts calendar days and fills empty days with 0.0 | Continuous series for charts; average is total divided by calendar days |
+| Models: `fit(train with target)` / `predict(features without target)`; one-day-ahead task; choices on the validation slice, final refit on train, test scored once | Fair, leak-free evaluation (plan section 6.2) |
+| Linear Regression uses one-hot weekday/month (chosen on validation over numeric) | Weekday is not a straight line; validation MAE 3.814 vs 5.245 |
+| ARIMA predict() reconstructs earlier actuals from `lag_1` and refuses rows that do not directly follow the training period | Same information as the other models; prevents leakage |
+| Final forecasting model is chosen after rolling-origin backtesting (7C) and LSTM (7B), by validation/backtest scores, never by the best single test score | One validation split is too noisy (LR 3.814 vs SARIMA 3.948 on validation, but SARIMA better on test) |
 | Upload accepts only .csv, validates fully, stores nothing when invalid, keeps only the base file name | Security and data quality |
 | Missing days in uploaded billing data are a validation ERROR (no auto-fill) | Forecasting needs a continuous daily series; silent interpolation would alter data |
 | Validation slice = last 15% of the training part; tune on fit/validation, refit on train, test once | Keeps the test set untouched (plan section 6.2) |
