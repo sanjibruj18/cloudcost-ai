@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { getHealth } from "./api/client.js";
 import { SCREENS } from "./screens.js";
 import Placeholder from "./screens/Placeholder.jsx";
+import Overview from "./screens/Overview.jsx";
 import Upload from "./screens/Upload.jsx";
 
 // Screens that are fully built; every other screen still shows its placeholder.
-const BUILT_SCREENS = { upload: Upload };
+const BUILT_SCREENS = { overview: Overview, upload: Upload };
 
 const STATUS_LABELS = {
   checking: "Checking backend...",
@@ -81,7 +82,7 @@ export default function App() {
           </span>
         </header>
         <main className="content">
-          {BuiltScreen ? <BuiltScreen /> : <Placeholder screen={screen} />}
+            {BuiltScreen ? <BuiltScreen goTo={setScreenId} /> : <Placeholder screen={screen} />}
         </main>
       </div>
     </div>

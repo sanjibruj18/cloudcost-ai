@@ -1,7 +1,7 @@
 # TASK_TRACKER.md
 
 Project: AI-Powered Cloud Cost Optimization & Forecasting Platform (CSE/26/GROUP/02)
-Last updated: 20 December 2026 (after frontend step 3)
+Last updated: 20 December 2026 (after frontend step 5)
 
 Status legend: DONE = built and verified by the user on their machine | IN PROGRESS | NOT STARTED.
 Only mark DONE when the user has run it and shown the output.
@@ -24,7 +24,7 @@ Only mark DONE when the user has run it and shown the output.
 | 7D | Wire `GET /forecast`, store forecast runs in MongoDB | W3 | NOT STARTED | |
 | 8 | Anomaly detection (28-day rule, MAD, per-service, precision/recall) | W3 | NOT STARTED | |
 | 9 | Resource recommendation engine | W4 | NOT STARTED | |
-| 10 | React frontend (6 screens, review workflow) | W2-4 | IN PROGRESS (part 1: shell and Upload done; Overview and Cost explorer next) | `npm run lint` 0 errors, `npm run build` ok; Upload success (ds_0002, 2,920 rows) and backend rejection (422, nothing stored) verified against real Atlas; pushed (811f0d2, 2b5a82e). Not yet verified: non-CSV check, offline upload box, menu click-through |
+| 10 | React frontend (6 screens, review workflow) | W2-4 | IN PROGRESS (Phase 1 of the user's page plan: shell, Upload, shared states, Overview done; Upload upgrade and Cost explorer next) | Upload and Overview verified against real Atlas data (screenshots, screen recording, PowerShell cross-check: total 92064.02, average 126.12, Compute 45218.77); `npm run lint` 0 errors, `npm run build` ok; pushed through 2b5a82e (steps 4 and 5 commits not yet confirmed). Not verified: Overview offline state, 404 mapping, empty state, Upload non-CSV and offline box |
 | 11 | Testing, Docker, GitHub Actions, deployment | W5 | NOT STARTED | |
 | 12 | Report updates, slides, viva rehearsal | W6 | NOT STARTED | |
 
@@ -33,7 +33,15 @@ Only mark DONE when the user has run it and shown the output.
 Delivered: `frontend/` (React 19 + Vite 8, plain JavaScript, Recharts installed, Oxlint): `src/{main.jsx, App.jsx, index.css, screens.js}`, `src/api/client.js`, `src/screens/{Placeholder.jsx, Upload.jsx}`. Setup: Node v25.5.0, npm 11.8.0, create-vite 9.4.1. Pushed in `811f0d2` (project, shell, API client, placeholders) and `2b5a82e` (Upload screen).
 Verified (user's machine): lint 0 warnings and 0 errors; build ok; dev server on http://localhost:5173; shell screenshot with the backend off (dark navy, six menu items, demo pill, red "Backend offline" pill); with the backend on, green "Backend online" pill; real upload of `data/raw/synthetic_cloud_billing_dataset.csv` -> green box ds_0002, 2,920 rows, 730 days, 2024-01-01 to 2025-12-30; broken CSV -> red box "The file was rejected" with "Missing required column(s): cost_usd, region, environment."; `GET /cost/summary` afterwards -> ds_0002, 730 days, total 92064.02, average 126.12 (the rejected file stored nothing).
 Not verified: clicking all menu items, non-CSV check (README.md), "Cannot reach the backend" upload box, uvicorn log lines (200/422), 413 and 503 boxes. No automated frontend tests yet (Step 11).
-Not built: Overview, Cost explorer (next). Forecast, Anomalies and Recommendations stay placeholders until their endpoints exist (Steps 7D, 8, 9).
+Not built at that time: Overview, Cost explorer (see the step 4-5 detail below). Forecast, Anomalies and Recommendations stay placeholders until their endpoints exist (Steps 7D, 8, 9).
+
+## Frontend steps 4 and 5 detail (Step 10, in progress)
+
+Page plan: the user supplied `CloudCost_AI___Website_Pages_Plan.xlsx` (39 pages, 5 phases) as the frontend source of truth. Phases 1 and 2 = the six approved screens; Phases 3 to 5 (login, registration, pricing, simulated payments, roles, admin) need new backend work beyond the approved Development Plan and need the user's explicit confirmation first.
+Step 4 delivered: `src/components/StateViews.jsx` (loading, error, empty), `src/hooks/useCostSummary.js`, styles. Lint and build passed; commit not confirmed to the assistant.
+Step 5 delivered: `src/format.js`, `src/screens/Overview.jsx`, `App.jsx` and `index.css` changes. Verified: lint 0 errors (11 files); build ok (622 modules, 641 kB JS, Vite chunk-size warning only). Seen on screen (user's screen recording): spinner then data for ds_0002 (later ds_0003): Total $92,064.02, Daily average $126.12, Top service Compute $45,218.77 (49.1%), two "Not available yet" cards, line chart with tooltips and spikes, service bars matching the API output (Compute 45218.77 / 49.12, Storage 21359.84 / 23.2, Database 17817.27 / 19.35, Networking 7668.14 / 8.33; sum 92064.02), alerts panel "Not available yet".
+Not verified: Overview offline state and Try again, HTTP 404 mapping (the `ds_9999` call failed with "Unable to connect" because the backend was off), empty state on screen, Upload non-CSV check and offline box.
+Cosmetic: five KPI cards wrap 4 + 1 at the recorded window width.
 
 ## Step 7B detail
 
@@ -98,8 +106,11 @@ Verified results (user's machine, Windows, Python 3.12.0):
 | Item | Severity | Plan |
 |------|----------|------|
 | `GET /cost/summary` returned 503 "database unavailable" at the start of the frontend test session, then worked minutes later; cause unknown, `check_db.py` not run | Medium (viva demo) | Ask the user what changed. Likely but unconfirmed: Atlas Network Access (changed public IP). Before the viva, allow the demo network's IP in Atlas |
+| HTTP 404 mapping for a missing dataset not verified (call failed because the backend was off); Overview offline state and Try again not verified | Low | Run `Invoke-RestMethod "http://localhost:8000/cost/summary?dataset_id=ds_9999"` with the backend running; test offline on the Overview |
+| User's page plan has 39 pages; Phases 3 to 5 are beyond the approved Development Plan and need new backend endpoints; submission/viva deadline unknown | Medium | Finish Phase 1, resume the backend for Phase 2, ask for explicit confirmation and the deadline before Phases 3 to 5 |
+| Vite warns about a 641 kB JavaScript chunk | Low | Ignore for the local demo; revisit at deployment (Step 11) |
 | Upload screen checks not yet reported: non-CSV (README.md), "Cannot reach the backend" box, uvicorn log lines, menu click-through | Low | User to run when convenient |
-| Atlas holds a duplicate dataset: ds_0001 and ds_0002 are identical (same file uploaded twice); ds_0002 is now the "latest"; no delete endpoint | Low | Leave; do not upload again without a reason |
+| Atlas holds THREE identical datasets: ds_0001, ds_0002, ds_0003 (the same file uploaded three times); ds_0003 is the "latest"; no delete endpoint | Low | Leave; do not upload again without a reason. A delete or list-datasets endpoint would be new backend scope (plan page "Datasets"; open question in the API contract) |
 | Unused Vite template files in `frontend/src/assets` and `frontend/public/icons.svg` | Low | Delete later |
 | Node v25.5.0 is a non-LTS "Current" release | Low | Works with Vite 8; mention if a package warns |
 | Commit `07662ef` has the template message "Step N: <what was built>" | Low | Harmless; not rewriting history. Git tracking of Steps 3A to 7A confirmed on 20 Dec 2026 |
@@ -136,6 +147,8 @@ Verified results (user's machine, Windows, Python 3.12.0):
 | Frontend: React + Vite (plain JavaScript), Recharts for charts, Oxlint, dark navy theme; all backend calls only through `frontend/src/api/client.js`; base URL http://localhost:8000 (`VITE_API_URL`) | Matches the plan and the CORS setting; simple for a first React project |
 | Screens without a backend endpoint (Forecast, Anomalies, Recommendations) show "not available yet" placeholders with no numbers | Honest demo; no fake data can be mistaken for results |
 | The success test of Upload used the full raw file (not the 90-day sample) | Same data as ds_0001, so other screens keep the same numbers; the sample would have made the latest dataset only 90 days |
+| Frontend follows the user's page plan `CloudCost_AI___Website_Pages_Plan.xlsx` in its phase order; pages needing new backend endpoints or accounts/payments (Phases 3 to 5) wait for explicit confirmation | The user's instruction; the approved Development Plan covers only the six screens |
+| Frontend before backend, for Phase 1 only (finished endpoints); Phase 2 screens are built against the real backend responses | Avoids testing screens against illustrative mock data |
 | Final forecasting model is chosen after rolling-origin backtesting (7C) and LSTM (7B), by validation/backtest scores, never by the best single test score | One validation split is too noisy (LR 3.814 vs SARIMA 3.948 on validation, but SARIMA better on test) |
 | Upload accepts only .csv, validates fully, stores nothing when invalid, keeps only the base file name | Security and data quality |
 | Missing days in uploaded billing data are a validation ERROR (no auto-fill) | Forecasting needs a continuous daily series; silent interpolation would alter data |
