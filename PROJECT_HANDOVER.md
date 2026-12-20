@@ -4,7 +4,7 @@
 **Group:** CSE/26/GROUP/02, Asansol Engineering College (Project No. CSE/26/PROJECT/31)
 **Team:** Shankadeep Dey (Leader, 108001241023), Sanjib Ruj (108001241021), Isha Dutta (108001241010), Shivani Kumari Shaw (108001241025)
 **Guide:** Pranabes Gangopadhyay
-**Handover version:** 9 (after Step 7A: ARIMA/SARIMA verified by the user; next is Step 7B, LSTM)
+**Handover version:** 10 (after Step 7B: LSTM verified by the user; backend Steps 7C/7D paused at the user's request, frontend work is next)
 **Last updated:** 20 December 2026
 
 > This document is the primary source of continuity. A new Claude conversation has NO access to earlier chats. Read all of it before doing anything. See also TASK_TRACKER.md.
@@ -132,13 +132,22 @@ Created by the assistant: `ml/forecasting/arima.py` (`SarimaForecaster(order, se
 Verified results (user's machine, 20 Dec 2026): `pytest -q` 194 passed in 21.36 s; `python scripts/run_arima_eval.py` printed exactly the numbers below (every figure of the earlier sandbox reference matched). VALIDATION MAE: seasonal_naive 5.293, linear_regression 3.814, arima_212 8.070, sarima_011_011_7 3.948, sarima_111_011_7 3.950, sarima_111_111_7 3.990, sarima_212_111_7 3.999. ARIMA family chosen on validation: sarima_011_011_7; best overall on validation: linear_regression. TEST MAE / RMSE / MAPE%: seasonal_naive 6.893 / 14.913 / 4.744; linear_regression 5.627 / 11.303 / 3.744; arima_212 10.246 / 14.778 / 7.255 (-48.6% vs baseline); sarima_011_011_7 5.127 / 10.998 / 3.421 (+25.6%); sarima_111_011_7 5.166; sarima_111_111_7 5.192; sarima_212_111_7 5.279 (RMSE may differ in the last digit across statsmodels versions). Final-fit AIC on train: arima_212 4347.8 (1 fit warning: non-invertible starting MA parameters), sarima_011_011_7 3813.8, sarima_111_011_7 3815.3, sarima_111_111_7 3816.9, sarima_212_111_7 3819.0. Without spike days (142 days) MAE: naive 5.728, LR 4.473, arima_212 9.317, sarima_011_011_7 3.954. TEST RMSE: seasonal_naive 14.913, linear_regression 11.303, arima_212 14.778, sarima_011_011_7 10.998, sarima_111_011_7 11.036, sarima_111_111_7 11.040, sarima_212_111_7 11.075. TEST MAPE%: sarima_011_011_7 3.421, sarima_111_011_7 3.452, sarima_111_111_7 3.471, sarima_212_111_7 3.523, arima_212 7.255. All five final fits converged; only arima_212 had a fit warning (1). Files written: `docs/figures/arima_test_predictions.png`, `model_mae_comparison.png`, `arima_results.md`. The code was committed and pushed as `cacb87a`. The user has not yet described the PNG figures, so they are not visually inspected by the assistant.
 Findings: the report's non-seasonal ARIMA(2,1,2) is the worst model even under a fair evaluation because it has no weekly seasonality; the seasonal variants (7-day season) are the best models on test. Linear Regression is best on validation but SARIMA is better on test; the validation gap is small (3.814 vs 3.948), so ONE split cannot settle the final choice. DECISION: the final model is chosen after rolling-origin backtesting (Step 7C) and the LSTM result (7B), using validation/backtest scores only, never by picking the best test score. Remaining 7B (LSTM), 7C (7- and 30-day horizons + rolling-origin backtesting), 7D (wire `GET /forecast` and store forecast runs in MongoDB).
 
+### Step 7B: LSTM on the same one-day-ahead task. DONE (verified by the user)
+Created: `ml/forecasting/lstm.py` (`LstmForecaster(window=14, units, name, seed=42, max_epochs=200, patience=15, validation_fraction=0.15, batch_size=32)` and `candidate_lstm_models()` = `lstm_16`, `lstm_32`), `ml/tests/test_lstm.py` (15 tests), `scripts/run_lstm_eval.py`. Same `fit(train with target)` / `predict(features without target)` interface. Inputs: the 14 previous daily costs scaled with the training mean and standard deviation only, plus one-hot weekday (6 columns) and month (11 columns) of the day being predicted. Network: one LSTM layer, concatenated with the calendar columns, Dense(8, relu), Dense(1); Adam (learning rate 0.005), loss MAE. Early stopping: inside `fit` the LAST 15% of the training samples are held back and training stops when their error stops improving (patience 15, best weights restored); the test period is never seen. `predict` refuses rows that do not directly follow the training period (same check as SARIMA) and builds each 14-day window from the stored training tail plus the `lag_1` values, so the cost of the day being predicted is never read. Repeatability: fixed seed, TensorFlow deterministic ops, oneDNN switched off in code (`TF_ENABLE_ONEDNN_OPTS=0`). TensorFlow 2.22.0 (Keras 3.16.0) was installed and added to `requirements.txt` (`tensorflow>=2.16`) and `requirements.lock.txt` (commit 61f87e9).
+Verified results (user's machine, 20 Dec 2026): `pytest ml\tests\test_lstm.py -q` 15 passed in 78.43 s; `pytest -q` 209 passed in 54.17 s. `python scripts/run_lstm_eval.py` was run twice and the saved console output of the two runs was identical (`Compare-Object` printed nothing), so the results are repeatable. The seasonal_naive, linear_regression and sarima_011_011_7 rows were identical to Step 7A.
+VALIDATION MAE / RMSE: seasonal_naive 5.293 / 10.465, linear_regression 3.814 / 7.957, sarima_011_011_7 3.948 / 7.973, lstm_16 4.750 / 8.608, lstm_32 5.570 / 9.245. LSTM size chosen on validation: lstm_16. Best model overall on validation: linear_regression.
+TEST MAE / RMSE / MAPE% / WAPE% (145 days, 2025-08-08 to 2025-12-30): seasonal_naive 6.893 / 14.913 / 4.744 / 4.889; linear_regression 5.627 / 11.303 / 3.744 / 3.991; sarima_011_011_7 5.127 / 10.998 / 3.421 / 3.637; lstm_16 9.195 / 14.716 / 6.088 / 6.522; lstm_32 9.509 / 15.232 / 6.311 / 6.745. MAE change vs seasonal_naive: LR +18.4%, SARIMA +25.6%, lstm_16 -33.4%, lstm_32 -37.9%.
+Without the 3 spike days (142 days) MAE / RMSE: seasonal_naive 5.728 / 11.152, linear_regression 4.473 / 5.504, sarima_011_011_7 3.954 / 4.801, lstm_16 8.054 / 10.385, lstm_32 8.364 / 10.964.
+LSTM training (final fit on train): lstm_16 22 epochs run, best epoch 7, hold-out MAE 4.59 USD; lstm_32 39 epochs, best epoch 24, hold-out MAE 4.06 USD.
+Findings: on this synthetic series the LSTM is clearly worse than Linear Regression and SARIMA, on validation AND on test, and worse than the seasonal-naive baseline on test. This is reported as it is (the plan says LSTM may underperform regression). It applies to this one setup (window 14, two sizes, little tuning, 578 training rows) and is not proof that no LSTM could do better. The final model is still decided after rolling-origin backtesting (7C); currently SARIMA (best on test) and Linear Regression (best on validation) are the candidates. Files written: `docs/figures/lstm_test_predictions.png`, `lstm_results.md`; `model_mae_comparison.png` was overwritten with a version that includes the LSTMs. The PNG figures have not been described to the assistant, so they are not visually reviewed. Console shows harmless TensorFlow messages on stderr (deprecated `reset_default_graph` warning, `use_unbounded_threadpool` NodeDef messages).
+
 ## B. Current project status
 
 | Item | State |
 |---|---|
 | Environment, repo, skeleton | Working |
 | Data generator | Working; verified by user |
-| Tests | 194 passed on the user's machine (18 generator + 41 preprocessing + 7 analysis + 16 repository + 71 API/upload/cost + 25 forecasting + 16 ARIMA) |
+| Tests | 209 passed on the user's machine (18 generator + 41 preprocessing + 7 analysis + 16 repository + 71 API/upload/cost + 25 forecasting + 16 ARIMA + 15 LSTM) |
 | Preprocessing library (Step 3A) | Working; verified by user |
 | Exploratory analysis (Step 3B) | Working; verified by user |
 | FastAPI skeleton and API contract (Step 4) | Working; verified by user |
@@ -146,7 +155,8 @@ Findings: the report's non-seasonal ARIMA(2,1,2) is the worst model even under a
 | Upload endpoint and cost summary (Step 5B) | Working; verified by user on real Atlas |
 | Forecasting baseline and Linear Regression (Step 6) | Working; verified by user |
 | ARIMA / SARIMA (Step 7A) | Working; verified by user (194 tests pass; evaluation output matches the reference) |
-| LSTM, multi-horizon backtesting, `/forecast` endpoint (Steps 7B-7D) | Not started |
+| LSTM (Step 7B) | Working; verified by user (209 tests pass; repeatable; worse than SARIMA and Linear Regression on this data) |
+| Multi-horizon backtesting, `/forecast` endpoint (Steps 7C-7D) | Not started (backend work paused by the user) |
 | Models, anomaly detection, recommendations | Not started |
 | Backend (FastAPI), MongoDB, frontend | Not started |
 | Docker, CI, deployment | Not started |
@@ -188,9 +198,9 @@ cloudcost-ai/
 ├── ml/
 │   ├── preprocessing/{validation,aggregation,features,split}.py   (Step 3A, done)
 │   ├── analysis/{stats,plots,eda}.py            (Step 3B, done)
-│   ├── forecasting/{metrics,models,evaluate,reporting}.py (Step 6, done); {arima,comparison}.py (7A, done)
+│   ├── forecasting/{metrics,models,evaluate,reporting}.py (Step 6, done); {arima,comparison}.py (7A, done), lstm.py (7B, done)
 │   ├── anomaly/, recommendations/   (empty packages so far)
-│   └── tests/{test_preprocessing.py, test_analysis.py, test_forecasting.py (Step 6), test_arima.py (7A)}
+│   └── tests/{test_preprocessing.py, test_analysis.py, test_forecasting.py (Step 6), test_arima.py (7A), test_lstm.py (7B)}
 ├── data_generator/{__init__,config,generate_billing,generate_resources,generate_all}.py
 │   └── tests/{__init__,test_generator}.py
 ├── data/{raw,processed,sample}   (raw/processed contents gitignored; sample committed)
@@ -201,7 +211,7 @@ cloudcost-ai/
 └── .github/workflows/       (NOT created yet)
 ```
 
-**Dependencies (minimums; exact versions in the user's requirements.lock.txt):** fastapi>=0.110, uvicorn[standard]>=0.29, pydantic>=2.6, pydantic-settings>=2.2, python-multipart>=0.0.9, pymongo>=4.6, python-dotenv>=1.0, pandas>=2.1, numpy>=1.26, scikit-learn>=1.4, statsmodels>=0.14, matplotlib>=3.8, joblib>=1.3; dev: pytest>=8.0, httpx>=0.27, httpx2>=2.0, ruff>=0.4 (Step 5A adds certifi to runtime and mongomock to dev). Not yet added: tensorflow (LSTM step), React/Recharts (frontend), Docker.
+**Dependencies (minimums; exact versions in the user's requirements.lock.txt):** fastapi>=0.110, uvicorn[standard]>=0.29, pydantic>=2.6, pydantic-settings>=2.2, python-multipart>=0.0.9, pymongo>=4.6, python-dotenv>=1.0, pandas>=2.1, numpy>=1.26, scikit-learn>=1.4, statsmodels>=0.14, matplotlib>=3.8, joblib>=1.3; dev: pytest>=8.0, httpx>=0.27, httpx2>=2.0, ruff>=0.4 (Step 5A adds certifi to runtime and mongomock to dev). Added in Step 7B: tensorflow 2.22.0 (keras 3.16.0). Not yet added: React/Recharts (frontend), Docker.
 
 **Data contract** (full detail in `docs/data_schema.md`):
 - Billing columns, in order: `date` (ISO string), `service` (Compute/Storage/Database/Networking), `usage_units`, `cost_usd`, `region` (us-east-1/us-west-2/eu-west-1), `environment` (production/staging/development), `dataset_type` (`synthetic_simulation`), `is_injected_anomaly` (bool).
@@ -214,9 +224,10 @@ cloudcost-ai/
 ```
 python scripts/check_env.py
 python -m data_generator.generate_all     # regenerates all CSVs
-pytest -v                                 # 194 tests verified
+pytest -v                                 # 209 tests verified
 python scripts/run_forecast_eval.py       # Step 6: baseline vs Linear Regression (verified)
 python scripts/run_arima_eval.py          # Step 7A: all models incl. ARIMA/SARIMA on one test set (verified)
+python scripts/run_lstm_eval.py           # Step 7B: baseline, LR, SARIMA and LSTM on one test set (verified; takes a few minutes)
 python scripts/check_db.py                # tests the real Atlas connection (needs .env); verified
 python scripts/preview_preprocessing.py   # runs load -> aggregate -> features -> split
 python scripts/run_eda.py                 # figures + docs/figures/eda_summary.md
@@ -246,7 +257,7 @@ React (localhost:5173) <-- JSON/HTTP --> FastAPI (localhost:8000) <--> MongoDB A
 5B. Upload endpoint (`POST /datasets/upload`) and `GET /cost/summary`: **DONE**
 6. Seasonal-naive and Linear Regression with fair evaluation: **DONE**
 7A. ARIMA/SARIMA, same test set and one-day-ahead task: **DONE**
-7B. LSTM (add TensorFlow), same test set: NOT STARTED
+7B. LSTM (add TensorFlow), same test set: **DONE**
 7C. 7- and 30-day horizons with rolling-origin backtesting; final model choice: NOT STARTED
 7D. Wire `GET /forecast` and store forecast runs in MongoDB: NOT STARTED
 8. Anomaly detection (28-day rule, MAD, per-service) with precision and recall
@@ -260,14 +271,14 @@ Dependencies/risks: schema drift (guard with `docs/data_schema.md` and tests); l
 
 ## E. Exact next step
 
-**Step 7B: LSTM.** Prerequisite (Step 7A verified) is met.
-Plan, to be confirmed with the user before coding:
-1. Install TensorFlow (large download; Python 3.12 is the user's version, so first check that the installed TensorFlow imports and runs a tiny model). Add it to `requirements.txt` only after it works; the project rule is that TensorFlow enters only in this step.
-2. Build `ml/forecasting/lstm.py`: a window of 14 or 28 past days, scaling fitted on training data only, early stopping on the validation slice, fixed random seed, same `fit(train_with_target)` / `predict(features_without_target)` interface and the same one-day-ahead protocol (the predictor may use earlier ACTUAL costs, never the day being predicted).
-3. Tests (`ml/tests/test_lstm.py`) including a causality test like the one for SARIMA, then `scripts/run_lstm_eval.py` scoring it on the same 145-day test set next to the other models.
-4. Report honestly even if the LSTM is worse than Linear Regression or SARIMA; the plan says to choose the final model from the results.
-Open points for the user: window length (14 or 28), and a quick look at `docs/figures/arima_test_predictions.png` (not yet described to the assistant).
-After 7B: Step 7C (7- and 30-day horizons, rolling-origin backtesting, final model choice), then 7D (wire `GET /forecast`, store forecast runs in MongoDB).
+**Backend work is PAUSED at the user's request after Step 7B.** Steps 7C, 7D, 8 and 9 stay NOT STARTED. Nothing is broken; the user will say when to resume the backend (then: 7C, 7D, 8, 9 in that order, unless told otherwise). The scope is unchanged; only the order was changed by the user.
+
+**Frontend part 1 (Step 10, started early at the user's request): a React app for what the backend already does.** Proposed scope (to be CONFIRMED by the user before any code):
+- App shell: dark navy "CloudCost" console, "Demo mode - synthetic billing data - USD" label, navigation for the six screens from the plan.
+- Working screens: Upload (`POST /datasets/upload`), Overview and Cost explorer (`GET /cost/summary`, with its filters), backend status from `GET /health`; loading, empty and error states.
+- Forecast, Anomalies and Recommendations: honest placeholders only ("not available yet"), because their endpoints return HTTP 501. No fake data on screen. (Alternative for the user to choose: show the mock JSON from `docs/mock/` clearly labelled as illustrative.)
+- Stack (to confirm): React with Vite on http://localhost:5173 (the backend CORS already allows it) and Recharts for charts. The `frontend/` folder does not exist yet. The frontend talks to the backend through the API contract only.
+First action: the user runs `node --version` and `npm --version` and pastes `docs\api_contract.md` and the cost-summary mock file in `docs\mock\`, so the screens match the real response shape. The backend (uvicorn, port 8000) must be started by the user only when the frontend is ready to be tried against it.
 
 ---
 

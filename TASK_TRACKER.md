@@ -1,7 +1,7 @@
 # TASK_TRACKER.md
 
 Project: AI-Powered Cloud Cost Optimization & Forecasting Platform (CSE/26/GROUP/02)
-Last updated: 20 December 2026 (after Step 7A)
+Last updated: 20 December 2026 (after Step 7B)
 
 Status legend: DONE = built and verified by the user on their machine | IN PROGRESS | NOT STARTED.
 Only mark DONE when the user has run it and shown the output.
@@ -19,14 +19,20 @@ Only mark DONE when the user has run it and shown the output.
 | 5B | Upload endpoint and cost summary | W2 | DONE | `pytest -q`: 153 passed; real upload returned 200 (ds_0001, 2,920 rows in Atlas); cost summary total 92064.02, avg 126.12, Compute Feb 2024 = 1701.08; invalid filter -> 422; README upload -> 422; pushed (7e3a87d, b664192) |
 | 6 | Seasonal-naive and Linear Regression, fair evaluation | W2 | DONE | `pytest -q`: 178 passed; `run_forecast_eval.py` matched reference: test MAE naive 6.893, LR numeric 6.657, LR one-hot 5.627 (18.4% better than naive); one-hot chosen on validation (3.814) |
 | 7A | ARIMA/SARIMA on the same one-day-ahead task | W3 | DONE | `pytest -q`: 194 passed; `run_arima_eval.py` matched reference: test MAE sarima_011_011_7 5.127 (25.6% better than naive), LR 5.627, arima_212 10.246; sarima_011_011_7 chosen on validation (3.948); code pushed (cacb87a) |
-| 7B | LSTM (add TensorFlow), same test set | W3 | NOT STARTED | |
-| 7C | 7- and 30-day horizons, rolling-origin backtesting, final model choice | W3 | NOT STARTED | |
+| 7B | LSTM (add TensorFlow), same test set | W3 | DONE | `pytest -q`: 209 passed; `run_lstm_eval.py` run twice, identical output; test MAE lstm_16 9.195 (-33.4% vs naive), lstm_32 9.509; lstm_16 chosen on validation (4.750); worse than SARIMA 5.127 and LR 5.627 |
+| 7C | 7- and 30-day horizons, rolling-origin backtesting, final model choice | W3 | NOT STARTED (paused by the user) | |
 | 7D | Wire `GET /forecast`, store forecast runs in MongoDB | W3 | NOT STARTED | |
 | 8 | Anomaly detection (28-day rule, MAD, per-service, precision/recall) | W3 | NOT STARTED | |
 | 9 | Resource recommendation engine | W4 | NOT STARTED | |
-| 10 | React frontend (6 screens, review workflow) | W2-4 | NOT STARTED | |
+| 10 | React frontend (6 screens, review workflow) | W2-4 | NOT STARTED (part 1 is next, started early at the user's request) | |
 | 11 | Testing, Docker, GitHub Actions, deployment | W5 | NOT STARTED | |
 | 12 | Report updates, slides, viva rehearsal | W6 | NOT STARTED | |
+
+## Step 7B detail
+
+Delivered: `ml/forecasting/lstm.py`, `ml/tests/test_lstm.py` (15 tests), `scripts/run_lstm_eval.py`; TensorFlow 2.22.0 / Keras 3.16.0 added to `requirements.txt` (`tensorflow>=2.16`) and `requirements.lock.txt` (61f87e9); outputs `docs/figures/lstm_test_predictions.png`, `lstm_results.md`, and `model_mae_comparison.png` (overwritten, now includes the LSTMs).
+Verified (user's machine): 209 tests passed (15 new); two runs of `run_lstm_eval.py` gave identical console output. Same test set (145 days). VALIDATION MAE: lstm_16 4.750, lstm_32 5.570 (LR 3.814, SARIMA 3.948, naive 5.293). TEST MAE / RMSE / MAPE%: lstm_16 9.195 / 14.716 / 6.088 (-33.4% vs naive); lstm_32 9.509 / 15.232 / 6.311 (-37.9%); for comparison seasonal_naive 6.893, linear_regression 5.627, sarima_011_011_7 5.127. Without the 3 spike days (142 days) MAE: lstm_16 8.054, lstm_32 8.364, SARIMA 3.954, LR 4.473. Training: lstm_16 22 epochs (best 7), lstm_32 39 epochs (best 24).
+Finding: the LSTM is worse than Linear Regression and SARIMA on validation and on test, and worse than seasonal-naive on test. Reported as it is; valid for this setup only (window 14, two sizes, little tuning, 578 training rows). Figures not yet visually reviewed with the assistant.
 
 ## Step 7A detail
 
@@ -113,6 +119,8 @@ Verified results (user's machine, Windows, Python 3.12.0):
 | Linear Regression uses one-hot weekday/month (chosen on validation over numeric) | Weekday is not a straight line; validation MAE 3.814 vs 5.245 |
 | ARIMA predict() reconstructs earlier actuals from `lag_1` and refuses rows that do not directly follow the training period | Same information as the other models; prevents leakage |
 | ARIMA family model chosen on validation (sarima_011_011_7); the report's ARIMA(2,1,2) is kept only as a comparison | Seasonal variants win on validation and test; AIC differences among them are small |
+| LSTM: 14-day window, one LSTM layer plus one-hot weekday/month, scaling on train only, early stopping on the last 15% of samples, seed 42, deterministic ops, size (16 or 32) chosen on validation | Same information as the other models; leak-free; repeatable |
+| Backend work (7C, 7D, 8, 9) paused after 7B; frontend started early at the user's instruction | User changed the order; scope unchanged; backend resumes only when the user says so |
 | Final forecasting model is chosen after rolling-origin backtesting (7C) and LSTM (7B), by validation/backtest scores, never by the best single test score | One validation split is too noisy (LR 3.814 vs SARIMA 3.948 on validation, but SARIMA better on test) |
 | Upload accepts only .csv, validates fully, stores nothing when invalid, keeps only the base file name | Security and data quality |
 | Missing days in uploaded billing data are a validation ERROR (no auto-fill) | Forecasting needs a continuous daily series; silent interpolation would alter data |
