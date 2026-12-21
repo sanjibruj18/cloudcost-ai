@@ -6,6 +6,8 @@ from pymongo.database import Database
 DATASETS = "datasets"
 BILLING_RECORDS = "billing_records"
 COUNTERS = "counters"
+COMPANIES = "companies"
+USERS = "users"
 
 
 class DatabaseNotConfigured(RuntimeError):
@@ -44,3 +46,6 @@ def ensure_indexes(db: Database) -> None:
         unique=True,
         name="dataset_date_service_unique",
     )
+    db[COMPANIES].create_index([("company_id", ASCENDING)], unique=True)
+    db[USERS].create_index([("email", ASCENDING)], unique=True, name="email_unique")
+    db[USERS].create_index([("company_id", ASCENDING)])

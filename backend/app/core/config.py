@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     mongodb_db_name: str = "cloudcost"
     mongodb_timeout_ms: int = 5000   # how long to wait for the database before failing
     max_upload_mb: int = 10
+    jwt_secret: str = ""             # a long random value in .env (at least 32 characters); never commit it
+    access_token_minutes: int = 60   # how long a login lasts
 
     @property
     def cors_origin_list(self) -> list[str]:

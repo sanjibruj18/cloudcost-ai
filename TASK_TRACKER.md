@@ -1,7 +1,7 @@
 # TASK_TRACKER.md
 
 Project: AI-Powered Cloud Cost Optimization & Forecasting Platform (CSE/26/GROUP/02)
-Last updated: 20 December 2026 (after frontend step 6)
+Last updated: 20 December 2026 (after accounts step A2)
 
 Status legend: DONE = built and verified by the user on their machine | IN PROGRESS | NOT STARTED.
 Only mark DONE when the user has run it and shown the output.
@@ -25,6 +25,7 @@ Only mark DONE when the user has run it and shown the output.
 | 8 | Anomaly detection (28-day rule, MAD, per-service, precision/recall) | W3 | NOT STARTED | |
 | 9 | Resource recommendation engine | W4 | NOT STARTED | |
 | 10 | React frontend (6 screens, review workflow) | W2-4 | IN PROGRESS (Phase 1: shell, Upload, shared states, Overview done; Landing page built; Login/Register pending the user's decision; Upload upgrade and Cost explorer open) | Upload and Overview verified against real data; Overview offline box and Landing page seen in the user's screen recording; `npm run lint` 0 errors, `npm run build` ok (626 modules). Not verified: 404 status code, Try again with the backend running, Login/Sign up placeholder pages, narrow-window layout |
+| 10A | Accounts: register company, login, /auth/me, then frontend pages (ADDED by the user's decision on 20 Dec 2026; beyond the approved plan) | extra | IN PROGRESS (A2 done: Argon2 hashing, JWT tokens, user and company storage; A3 endpoints next) | `pytest -q`: 233 passed (24 new); Argon2 and JWT smoke tests ok; JWT_SECRET set in .env (length 64, git-ignored); not yet committed; not yet tested on real Atlas |
 | 11 | Testing, Docker, GitHub Actions, deployment | W5 | NOT STARTED | |
 | 12 | Report updates, slides, viva rehearsal | W6 | NOT STARTED | |
 
@@ -50,6 +51,13 @@ Delivered: `src/hooks/useView.js` (views in the URL hash), `src/Dashboard.jsx`, 
 Verified: lint 0 errors (15 files); build ok (626 modules); `git status` showed exactly the six expected files; screen recording shows the landing page, navigation to the dashboard, the Overview offline error box with Try again (backend off), the Cost explorer placeholder and the Home button. The 404 query returned the message `Dataset 'ds_9999' not found.`, status code not shown.
 Not verified: feature cards (not in view), Log in and Sign up placeholder pages, Back button and reload, narrow layout, Try again with the backend running.
 Pending decision: Login and Register as forms without a backend (recommended) or real accounts.
+
+## Accounts detail (10A; added by the user's decision)
+
+Scope decision (20 Dec 2026): the user asked for real login, register and sign up with a backend, after being told it is beyond the approved Development Plan. Design: `/auth/register-company`, `/auth/login`, `/auth/me`; Argon2id password hashes; JWT (HS256, 60 minutes) with `JWT_SECRET` only in `.env`; `companies` and `users` collections with sequential ids and a unique lower-case email; `sessionStorage` on the frontend. Not included: emails (forgot-password, verification), plan and payment steps, rate limiting, and company-scoped data (datasets and cost endpoints stay global and open until the user decides).
+Step A2 delivered: `core/config.py` (jwt_secret, access_token_minutes), `db/mongo.py` (COMPANIES, USERS, indexes), `core/security.py`, `db/users.py`, `tests/test_accounts.py` (24 tests); packages argon2-cffi 25.1.0, PyJWT 2.15.1, email-validator 2.4.0.
+Verified (user's machine): package versions; Argon2 and JWT smoke tests; 24 new tests passed in 2.13 s; 233 tests in total in 71.01 s; `.env` has a 64-character JWT_SECRET and is git-ignored; `git status` lists the expected files.
+Not verified: real Atlas (unique email index), the `.env.example` line, commit and push.
 
 ## Step 7B detail
 
@@ -114,13 +122,16 @@ Verified results (user's machine, Windows, Python 3.12.0):
 | Item | Severity | Plan |
 |------|----------|------|
 | `GET /cost/summary` returned 503 "database unavailable" at the start of the frontend test session, then worked minutes later; cause unknown, `check_db.py` not run | Medium (viva demo) | Ask the user what changed. Likely but unconfirmed: Atlas Network Access (changed public IP). Before the viva, allow the demo network's IP in Atlas |
-| HTTP 404 status for a missing dataset not confirmed: the message `Dataset 'ds_9999' not found.` was seen, but PowerShell did not show the status code. Overview Try again with the backend running not shown | Low | Run `try { Invoke-RestMethod "http://localhost:8000/cost/summary?dataset_id=ds_9999" } catch { $_.Exception.Response.StatusCode.value__ }` with the backend on; click Try again on the Overview |
+| Overview "Try again" with the backend running not shown (the HTTP 404 status for a missing dataset is now CONFIRMED: 404) | Low | Click Try again on the Overview with the backend on |
 | User's page plan has 39 pages; Phases 3 to 5 are beyond the approved Development Plan and need new backend endpoints; submission/viva deadline unknown | Medium | Finish Phase 1, resume the backend for Phase 2, ask for explicit confirmation and the deadline before Phases 3 to 5 |
 | Vite warns about a 641 kB JavaScript chunk | Low | Ignore for the local demo; revisit at deployment (Step 11) |
 | Upload screen checks not yet reported: non-CSV (README.md), "Cannot reach the backend" box, uvicorn log lines, menu click-through | Low | User to run when convenient |
 | Atlas holds THREE identical datasets: ds_0001, ds_0002, ds_0003 (the same file uploaded three times); ds_0003 is the "latest"; no delete endpoint | Low | Leave; do not upload again without a reason. A delete or list-datasets endpoint would be new backend scope (plan page "Datasets"; open question in the API contract) |
 | Unused Vite template files in `frontend/src/assets` and `frontend/public/icons.svg` | Low | Delete later |
 | Node v25.5.0 is a non-LTS "Current" release | Low | Works with Vite 8; mention if a package warns |
+| Account data is not company-scoped: datasets and cost endpoints stay global and open to anyone; a login page does not protect the dashboard data | Medium | Ask the user after the accounts work whether to scope data per company (changes upload and cost summary) |
+| No rate limiting or lockout against password guessing on /auth/login (not yet built) | Medium | Mention in the report; add a simple limit if the user wants |
+| `JWT_SECRET=...` placeholder line not confirmed in `.env.example` | Low | User to add; the real secret stays only in `.env` |
 | Commit `07662ef` has the template message "Step N: <what was built>" | Low | Harmless; not rewriting history. Git tracking of Steps 3A to 7A confirmed on 20 Dec 2026 |
 | Stray files in `E:\cloudcost-ai\` (parent of the repo): leftover `data_generator\` folder, `docs\`, `pytest.ini` | Low | Not part of the repo. Clean up after confirming nothing needed is in them; never commit them |
 | Course code mismatch CS793 (top sheet) vs PROJ-CS781 (report) | Medium (submission) | User to confirm with guide |
@@ -158,6 +169,7 @@ Verified results (user's machine, Windows, Python 3.12.0):
 | Frontend follows the user's page plan `CloudCost_AI___Website_Pages_Plan.xlsx` in its phase order; pages needing new backend endpoints or accounts/payments (Phases 3 to 5) wait for explicit confirmation | The user's instruction; the approved Development Plan covers only the six screens |
 | Frontend before backend, for Phase 1 only (finished endpoints); Phase 2 screens are built against the real backend responses | Avoids testing screens against illustrative mock data |
 | Landing, Login and Register pages are built as pages only; the view is kept in the URL hash (#landing, #login, #register, #app); no fake login and no backend account system until the user explicitly confirms that scope | The user asked for the pages; real accounts are new backend scope |
+| Real accounts (login, register) are built because the user explicitly decided so on 20 Dec 2026, although beyond the approved Development Plan; passwords only as Argon2id hashes, JWT HS256 60 minutes, secret only in `.env`, token in `sessionStorage`; no emails, plans or payments yet | The user's decision; keeps secrets out of the repository |
 | Final forecasting model is chosen after rolling-origin backtesting (7C) and LSTM (7B), by validation/backtest scores, never by the best single test score | One validation split is too noisy (LR 3.814 vs SARIMA 3.948 on validation, but SARIMA better on test) |
 | Upload accepts only .csv, validates fully, stores nothing when invalid, keeps only the base file name | Security and data quality |
 | Missing days in uploaded billing data are a validation ERROR (no auto-fill) | Forecasting needs a continuous daily series; silent interpolation would alter data |
